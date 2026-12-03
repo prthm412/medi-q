@@ -30,7 +30,7 @@ interface SlotEvent {
   end: Date;
 }
 
-export function BookingCalendar() {
+export function BookingCalendar({ onBooked }: { onBooked?: () => void }) {
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [selectedDoctorId, setSelectedDoctorId] = useState<string>("");
   const [events, setEvents] = useState<SlotEvent[]>([]);
@@ -86,6 +86,7 @@ export function BookingCalendar() {
         urgency_level: Number(urgencyLevel),
       });
       setMessage("Appointment booked.");
+      onBooked?.();
       setSelectedSlot(null);
       loadAvailability(selectedDoctorId, selectedSlot);
     } catch {

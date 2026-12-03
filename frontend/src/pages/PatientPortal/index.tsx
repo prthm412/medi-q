@@ -4,9 +4,11 @@ import { AppointmentHistory } from "./AppointmentHistory";
 import { QueueWidget } from "./QueueWidget";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { useState } from "react";
 
 export function PatientPortal() {
   const { logout } = useAuth();
+  const [refreshKey, setRefreshKey] = useState(0);
 
   return (
     <div className="max-w-5xl mx-auto p-8 space-y-6">
@@ -15,14 +17,14 @@ export function PatientPortal() {
         <Button variant="outline" onClick={logout}>Log out</Button>
       </div>
 
-      <QueueWidget />
+      <QueueWidget key={refreshKey} />
 
       <Card>
         <CardHeader>
           <CardTitle>Book an Appointment</CardTitle>
         </CardHeader>
         <CardContent>
-          <BookingCalendar />
+          <BookingCalendar onBooked={() => setRefreshKey((k) => k + 1)} />
         </CardContent>
       </Card>
 
@@ -31,7 +33,7 @@ export function PatientPortal() {
           <CardTitle>Appointment History</CardTitle>
         </CardHeader>
         <CardContent>
-          <AppointmentHistory />
+          <AppointmentHistory key={refreshKey} />
         </CardContent>
       </Card>
     </div>
