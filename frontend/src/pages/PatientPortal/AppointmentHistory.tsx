@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { getMyPatientProfile, getPatientAppointments } from "@/api/patients";
+import { listDoctors } from "@/api/doctors";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import type { Appointment } from "@/types";
@@ -16,12 +17,15 @@ const statusVariant: Record<string, "default" | "secondary" | "destructive" | "o
 export function AppointmentHistory() {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [loading, setLoading] = useState(true);
+  const [doctorNames, setDoctorNames] = useState<Record<string, string>>({});
 
   useEffect(() => {
     async function load() {
       const patient = await getMyPatientProfile();
       const data = await getPatientAppointments(patient.id);
-      setAppointments(data);
+      const doctors = await listDoctors();
+      setDoctorNames(Object.fromEntries(doctors.map((d) => [d.id, d.name])));
+      setAppointments([...data].sort((a, b) => b.scheduled_time.localeCompare(a.scheduled_time)));
       setLoading(false);
     }
     load();
@@ -42,6 +46,7 @@ export function AppointmentHistory() {
       <TableHeader>
         <TableRow>
           <TableHead>Date</TableHead>
+          <TableHead>Doctor</TableHead>
           <TableHead>Status</TableHead>
           <TableHead>Urgency</TableHead>
           <TableHead></TableHead>
@@ -51,6 +56,7 @@ export function AppointmentHistory() {
         {appointments.map((a) => (
           <TableRow key={a.id}>
             <TableCell>{new Date(a.scheduled_time).toLocaleString()}</TableCell>
+            <TableCell>{doctorNames[a.doctor_id] ?? "..."}</TableCell>
             <TableCell>
               <Badge variant={statusVariant[a.status]}>{a.status}</Badge>
             </TableCell>

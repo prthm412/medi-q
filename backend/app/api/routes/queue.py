@@ -3,10 +3,12 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, WebSocket, WebSocketDisconnect
 from sqlalchemy.orm import Session
+from zoneinfo import ZoneInfo
 
 from app.api.deps import require_role
 from app.core.redis_client import get_async_redis
 from app.core.security import decode_access_token
+from app.core.config import settings
 from app.db.session import get_db
 from app.models.appointment import Appointment
 from app.models.doctor import Doctor
@@ -17,6 +19,7 @@ from app.schemas.queue import CheckInRequest, QueuePositionResponse
 from app.services import queue_manager
 
 router = APIRouter(tags=["queue"])
+CLINIC_TZ = ZoneInfo(settings.CLINIC_TIMEZONE)
 
 
 @router.post("/queue/checkin", response_model=QueuePositionResponse, status_code=201)
@@ -37,8 +40,8 @@ def check_in(
     if appointment.status != AppointmentStatus.scheduled:
         raise HTTPException(status_code=400, detail="Appointment is not in a checkable-in state")
 
-    today = datetime.now(timezone.utc).date()
-    if appointment.scheduled_time.astimezone(timezone.utc).date() != today:
+    today = datetime.now(CLINIC_TZ).date()
+    if appointment.scheduled_time.astimezone(CLINIC_TZ).date() != today:
         raise HTTPException(status_code=400, detail="Check-in is only allowed on the day of the appointment")
 
     position_data = queue_manager.check_in(appointment.doctor_id, appointment.patient_id)
