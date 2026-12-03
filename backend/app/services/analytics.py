@@ -29,6 +29,7 @@ def get_summary(db: Session, num_days: int) -> dict:
     )
 
     counts = defaultdict(lambda: {"booked": 0, "completed": 0, "no_show": 0})
+    waits = defaultdict(list)
     for a in appointments:
         day = a.scheduled_time.astimezone(CLINIC_TZ).date()
         counts[day]["booked"] += 1
@@ -36,6 +37,8 @@ def get_summary(db: Session, num_days: int) -> dict:
             counts[day]["completed"] += 1
         elif a.status == AppointmentStatus.no_show:
             counts[day]["no_show"] += 1
+        if a.checked_in_at and a.started_at:
+            waits[day].append((a.started_at - a.checked_in_at).total_seconds() / 60)
 
     days = []
     for i in range(num_days):
@@ -49,14 +52,17 @@ def get_summary(db: Session, num_days: int) -> dict:
                 "no_show": c["no_show"],
                 "capacity": capacity,
                 "occupancy_pct": round(100 * c["booked"] / capacity, 1) if capacity else 0.0,
+                "avg_wait_minutes": round(sum(waits[day]) / len(waits[day]), 1) if waits[day] else None,
             }
         )
 
     # No-show rate only counts appointments that have actually resolved
     resolved = sum(d["completed"] + d["no_show"] for d in days)
     no_shows = sum(d["no_show"] for d in days)
+    all_waits = [w for day_waits in waits.values() for w in day_waits]
 
     return {
         "days": days,
         "no_show_rate_pct": round(100 * no_shows / resolved, 1) if resolved else 0.0,
+        "avg_wait_minutes": round(sum(all_waits) / len(all_waits), 1) if all_waits else None,
     }

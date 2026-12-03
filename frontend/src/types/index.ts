@@ -89,9 +89,11 @@ export interface DailyStats {
   no_show: number;
   capacity: number;
   occupancy_pct: number;
+  avg_wait_minutes: number | null;
 }
 
 export interface AnalyticsSummary {
   days: DailyStats[];
   no_show_rate_pct: number;
+  avg_wait_minutes: number | null;
 }
