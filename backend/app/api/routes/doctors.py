@@ -55,7 +55,7 @@ def list_doctors(
 ):
     return db.query(Doctor).all()
 
-@router.get("/me", response_model=DoctorRead)
+@router.get("/me", response_model=DoctorRead, dependencies=[Depends(require_role(UserRole.doctor))])
 def get_my_doctor_profile(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -65,7 +65,7 @@ def get_my_doctor_profile(
         raise HTTPException(status_code=404, detail="No doctor profile for this user")
     return doctor
 
-@router.get("/me/appointments", response_model=list[AppointmentRead])
+@router.get("/me/appointments", response_model=list[AppointmentRead], dependencies=[Depends(require_role(UserRole.doctor))])
 def get_my_doctor_appointments(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
