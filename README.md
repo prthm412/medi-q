@@ -1,3 +1,5 @@
 # Medi-q (Medi-queue)
 
 ## Real-time Scheduling and Queue System
+
+Medi-Q is a full-stack clinic management platform that tackles two common problems in outpatient care: patients waiting with no idea how long it will take, and doctors' days being filled in first-come-first-served order regardless of urgency. Patients book appointments against live availability and track their place in the queue in real time over WebSockets. Behind the scenes, a C++ scheduling optimizer, exposed to Python through pybind11, assigns patients to doctors by urgency and specialization. Double-booking is prevented at the database level, access is role-based for patients, doctors, and admins, and doctors can generate prescription PDFs from consultation records. Stack: C++, Python, FastAPI, PostgreSQL, Redis and React with TypeScript, all running in Docker.
