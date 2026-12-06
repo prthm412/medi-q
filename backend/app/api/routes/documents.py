@@ -13,6 +13,7 @@ from app.models.patient import Patient
 from app.models.user import User
 from app.services.pdf_generator import render_prescription_pdf
 from app.core.config import settings
+from app.services.audit import AuditAction, log_access
 
 from zoneinfo import ZoneInfo
 
@@ -53,6 +54,9 @@ def get_prescription(
         urgency_level=appointment.urgency_level,
         notes=medical_record.notes,
     )
+
+    log_access(db, current_user, AuditAction.read, MedicalRecord.__tablename__, [medical_record.id])
+    db.commit()
 
     return Response(
         content=pdf_bytes,

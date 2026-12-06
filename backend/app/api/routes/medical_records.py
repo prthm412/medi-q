@@ -13,6 +13,7 @@ from app.models.medical_record import MedicalRecord
 from app.models.user import User
 from app.models.patient import Patient
 from app.schemas.medical_record import MedicalRecordCreate, MedicalRecordRead
+from app.services.audit import AuditAction, log_access
 
 
 router = APIRouter(prefix="/medical-records", tags=["medical-records"])
@@ -27,7 +28,10 @@ def list_medical_records(
     if not patient:
         raise HTTPException(status_code=404, detail="Patient not found")
     _assert_can_view_patient(db, current_user, patient)
-    return db.query(MedicalRecord).filter(MedicalRecord.patient_id == patient_id).all()
+    records = db.query(MedicalRecord).filter(MedicalRecord.patient_id == patient_id).all()
+    log_access(db, current_user, AuditAction.read, MedicalRecord.__tablename__, [r.id for r in records])
+    db.commit()
+    return records
 
 @router.post(
     "",
@@ -59,6 +63,8 @@ def create_medical_record(
         notes=payload.notes,
     )
     db.add(record)
+    db.flush()
+    log_access(db, current_user, AuditAction.create, MedicalRecord.__tablename__, [record.id])
     db.commit()
     db.refresh(record)
     return record
