@@ -3,6 +3,7 @@ import { OptimizerPanel } from "./OptimizerPanel";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { AnalyticsPanel } from "./AnalyticsPanel"
+import { AuditLogPanel } from "./AuditLogPanel";
 
 export function AdminDashboard() {
   const { logout } = useAuth();
@@ -28,6 +29,14 @@ export function AdminDashboard() {
         </CardHeader>
         <CardContent>
           <AnalyticsPanel />
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>Audit Log</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <AuditLogPanel />
         </CardContent>
       </Card>
     </div>
