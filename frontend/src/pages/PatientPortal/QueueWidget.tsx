@@ -4,6 +4,7 @@ import { checkIn, getQueuePosition } from "@/api/queue";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { Appointment, QueuePositionUpdate } from "@/types";
+import { buildWsUrl } from "@/config";
 
 export function QueueWidget() {
   const [todaysAppointment, setTodaysAppointment] = useState<Appointment | null>(null);
@@ -38,7 +39,7 @@ export function QueueWidget() {
 
   function connectWebSocket(doctorId: string, ownPatientId: string) {
     const token = localStorage.getItem("mediqueue_token");
-    const wsUrl = `ws://localhost:8000/ws/queue/${doctorId}?token=${token}`;
+    const wsUrl = buildWsUrl(`/ws/queue/${doctorId}`, { token: token ?? "" });
     const ws = new WebSocket(wsUrl);
     ws.onmessage = (event) => {
       const data: QueuePositionUpdate = JSON.parse(event.data);
