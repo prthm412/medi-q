@@ -1,7 +1,6 @@
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import event
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy.orm import Session
 
 from app.db.session import SessionLocal, engine, get_db
 from app.main import app
@@ -21,14 +20,7 @@ def db():
 def db_session():
     connection = engine.connect()
     transaction = connection.begin()
-    TestingSession = sessionmaker(bind=connection)
-    session = TestingSession()
-    session.begin_nested()
-
-    @event.listens_for(session, "after_transaction_end")
-    def restart_savepoint(sess, trans):
-        if trans.nested and not trans._parent.nested:
-            sess.begin_nested()
+    session = Session(bind=connection, join_transaction_mode="create_savepoint")
 
     yield session
 

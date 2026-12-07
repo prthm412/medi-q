@@ -7,7 +7,9 @@ from sqlalchemy.orm import Session
 from app.models.appointment import Appointment
 from app.models.doctor import Doctor
 from app.models.enums import AppointmentStatus
+from app.models.user import User
 from app.core.config import settings
+from app.services.audit import AuditAction, log_access
 
 from zoneinfo import ZoneInfo
 
@@ -22,7 +24,7 @@ def _min_to_datetime(day: date_type, minutes: int) -> datetime:
     return local.astimezone(timezone.utc)
 
 
-def optimize_day(db: Session, target_date: date_type) -> dict:
+def optimize_day(db: Session, target_date: date_type, actor: User) -> dict:
     day_start = datetime.combine(target_date, time.min, tzinfo=CLINIC_TZ).astimezone(timezone.utc)
     day_end = day_start + timedelta(days=1)
 
@@ -82,6 +84,7 @@ def optimize_day(db: Session, target_date: date_type) -> dict:
         # Per-row savepoint: a room/doctor-slot conflict on one reassignment
         # (the optimizer never touches room_id, only doctor_id/time) should
         # skip that row, not roll back every other valid assignment in the batch.
+        changed = appointment.doctor_id != new_doctor.id or appointment.scheduled_time != new_time
         savepoint = db.begin_nested()
         appointment.doctor_id = new_doctor.id
         appointment.scheduled_time = new_time
@@ -91,6 +94,9 @@ def optimize_day(db: Session, target_date: date_type) -> dict:
         except IntegrityError:
             savepoint.rollback()
             continue
+
+        if changed:
+            log_access(db, actor, AuditAction.reschedule, Appointment.__tablename__, [appointment.id])
 
         assignments_out.append(
             {

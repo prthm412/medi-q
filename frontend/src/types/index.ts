@@ -76,10 +76,19 @@ export interface MedicalRecord {
 export interface AuditLogEntry {
   id: string;
   user_id: string;
+  user_email: string;
+  user_role: UserRole;
   action: string;
   target_table: string;
   target_id: string;
   timestamp: string;
+}
+
+export interface AuditLogPage {
+  items: AuditLogEntry[];
+  total: number;
+  limit: number;
+  offset: number;
 }
 
 export interface DailyStats {

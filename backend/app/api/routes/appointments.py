@@ -14,6 +14,7 @@ from app.models.patient import Patient
 from app.models.user import User
 from app.schemas.appointment import AppointmentCreate, AppointmentRead, AppointmentStatusUpdate
 from app.services import queue_manager
+from app.services.audit import AuditAction, log_access
 
 router = APIRouter(prefix="/appointments", tags=["appointments"])
 
@@ -54,13 +55,15 @@ def create_appointment(
     appointment = Appointment(**payload.model_dump())
     db.add(appointment)
     try:
-        db.commit()
+        db.flush()
     except IntegrityError:
         db.rollback()
         raise HTTPException(
             status_code=409,
             detail="This doctor or room is already booked for the requested time slot",
         )
+    log_access(db, current_user, AuditAction.create, Appointment.__tablename__, [appointment.id])
+    db.commit()
     db.refresh(appointment)
     return appointment
 
@@ -80,6 +83,8 @@ def get_appointment(
     if not appointment:
         raise HTTPException(status_code=404, detail="Appointment not found")
     _assert_can_view_appointment(db, current_user, appointment)
+    log_access(db, current_user, AuditAction.read, Appointment.__tablename__, [appointment.id])
+    db.commit()
     return appointment
 
 
@@ -113,6 +118,7 @@ def update_appointment_status(
     if payload.status == AppointmentStatus.in_progress and appointment.started_at is None:
         appointment.started_at = datetime.now(timezone.utc)
     appointment.status = payload.status
+    log_access(db, current_user, AuditAction.update, Appointment.__tablename__, [appointment.id])
     db.commit()
     db.refresh(appointment)
 
