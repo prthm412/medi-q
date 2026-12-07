@@ -17,6 +17,7 @@ from app.models.patient import Patient
 from app.models.user import User
 from app.schemas.queue import CheckInRequest, QueuePositionResponse
 from app.services import queue_manager
+from app.services.audit import AuditAction, log_access
 
 router = APIRouter(tags=["queue"])
 CLINIC_TZ = ZoneInfo(settings.CLINIC_TIMEZONE)
@@ -48,6 +49,7 @@ def check_in(
     if position_data is None:
         raise HTTPException(status_code=409, detail="Already checked in")
     appointment.checked_in_at = datetime.now(timezone.utc)
+    log_access(db, current_user, AuditAction.check_in, Appointment.__tablename__, [appointment.id])
     db.commit()
 
     return QueuePositionResponse(patient_id=appointment.patient_id, **position_data)

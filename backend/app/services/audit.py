@@ -11,6 +11,8 @@ class AuditAction(str, Enum):
     read = "read"
     create = "create"
     update = "update"
+    check_in = "check_in"
+    reschedule = "reschedule"
 
 
 def log_access(
