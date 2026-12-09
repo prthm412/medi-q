@@ -23,12 +23,12 @@ export function Signup() {
       await signup(email, password, role);
       navigate("/");
     } catch {
-      setError("Signup failed — email may already be in use");
+      setError("Signup failed: email may already be in use");
     }
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-50">
+    <div className="flex min-h-[calc(100svh-6rem)] items-center justify-center">
       <Card className="w-full max-w-sm">
         <CardHeader>
           <CardTitle>Create Account</CardTitle>
@@ -54,11 +54,11 @@ export function Signup() {
                 </SelectContent>
               </Select>
             </div>
-            {error && <p className="text-sm text-red-600">{error}</p>}
+            {error && <p className="text-sm text-destructive">{error}</p>}
             <Button type="submit" className="w-full">Sign up</Button>
           </form>
-          <p className="mt-4 text-sm text-center text-slate-500">
-            Already have an account? <Link to="/login" className="underline">Log in</Link>
+          <p className="mt-4 text-sm text-center text-muted-foreground">
+            Already have an account? <Link to="/login" className="underline text-foreground">Log in</Link>
           </p>
         </CardContent>
       </Card>

@@ -25,10 +25,10 @@ export function Login() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-50">
+    <div className="flex min-h-[calc(100svh-6rem)] items-center justify-center">
       <Card className="w-full max-w-sm">
         <CardHeader>
-          <CardTitle>MediQueue Login</CardTitle>
+          <CardTitle>Medi-Q Login</CardTitle>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -40,11 +40,11 @@ export function Login() {
               <Label htmlFor="password">Password</Label>
               <Input id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
             </div>
-            {error && <p className="text-sm text-red-600">{error}</p>}
+            {error && <p className="text-sm text-destructive">{error}</p>}
             <Button type="submit" className="w-full">Log in</Button>
           </form>
-          <p className="mt-4 text-sm text-center text-slate-500">
-            No account? <Link to="/signup" className="underline">Sign up</Link>
+          <p className="mt-4 text-center text-sm text-muted-foreground">
+            No account? <Link to="/signup" className="text-foreground underline">Sign up</Link>
           </p>
         </CardContent>
       </Card>
