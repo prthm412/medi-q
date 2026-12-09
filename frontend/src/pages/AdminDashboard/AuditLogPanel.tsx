@@ -110,17 +110,17 @@ export function AuditLogPanel() {
       </div>
 
       {user && (
-        <p className="text-sm text-slate-500">
+        <p className="text-sm text-muted-foreground">
           Showing activity for <Badge variant="secondary">{user.email}</Badge>
         </p>
       )}
 
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error && <p className="text-sm text-destructive">{error}</p>}
 
-      {!page && !error && <p className="text-sm text-slate-500">Loading...</p>}
+      {!page && !error && <p className="text-sm text-muted-foreground">Loading...</p>}
 
       {page && page.items.length === 0 && (
-        <p className="text-sm text-slate-500">No audit entries match these filters.</p>
+        <p className="text-sm text-muted-foreground">No audit entries match these filters.</p>
       )}
 
       {page && page.items.length > 0 && (
@@ -163,7 +163,7 @@ export function AuditLogPanel() {
           </Table>
 
           <div className="flex items-center justify-between">
-            <p className="text-sm text-slate-500">
+            <p className="text-sm text-muted-foreground">
               {from} to {to} of {total}
             </p>
             <div className="flex gap-2">

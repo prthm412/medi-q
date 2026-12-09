@@ -75,11 +75,11 @@ export function OptimizerPanel() {
         </Button>
       </div>
 
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error && <p className="text-sm text-destructive">{error}</p>}
 
       {result && (
         <div className="space-y-2">
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-muted-foreground">
             {result.assignments.length} appointment(s) scheduled, {result.unassigned_patient_ids.length} unassigned.
             Objective value: {result.objective_value}
           </p>
