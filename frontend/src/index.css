@@ -217,6 +217,7 @@
 @layer base {
   * {
     @apply border-border outline-ring/50;
+    border-style: dotted;
   }
   body {
   @apply bg-background font-sans text-foreground antialiased;
