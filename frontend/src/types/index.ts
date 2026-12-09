@@ -35,6 +35,7 @@ export interface Appointment {
   status: AppointmentStatus;
   urgency_level: number;
   created_at: string;
+  checked_in_at: string | null;
 }
 
 export interface AvailabilityResponse {

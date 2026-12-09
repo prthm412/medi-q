@@ -1,9 +1,10 @@
 import uuid
-from datetime import datetime, time, timezone
+from datetime import datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 import pytest
 import json
-from datetime import datetime, time, timedelta, timezone
+from time import monotonic, sleep
+from starlette.websockets import WebSocketDisconnect
 
 from app.core.config import settings
 from app.core.redis_client import redis_client
@@ -425,3 +426,110 @@ def test_websocket_never_delivers_another_patients_messages(client, db_session):
 
     assert frames[-1]["appointment_id"] == str(appt_b.id)
     assert all(f["patient_id"] == b["id"] for f in frames)
+
+
+def test_appointment_read_exposes_check_in_time(client, db_session):
+    doctor, _ = _create_doctor(client, db_session)
+    patient, patient_headers = _create_patient(client, db_session)
+    appointment = _make_appointment(db_session, doctor, patient)
+
+    before = client.get(f"/appointments/{appointment.id}", headers=patient_headers)
+    assert before.status_code == 200
+    assert before.json()["checked_in_at"] is None
+
+    _check_in(client, appointment, patient_headers)
+    after = client.get(f"/appointments/{appointment.id}", headers=patient_headers)
+    assert after.json()["checked_in_at"] is not None
+
+
+def test_other_patient_cannot_read_an_appointment_or_its_check_in_time(client, db_session):
+    doctor, _ = _create_doctor(client, db_session)
+    patient, patient_headers = _create_patient(client, db_session)
+    _, other_headers = _create_patient(client, db_session)
+    appointment = _make_appointment(db_session, doctor, patient)
+    _check_in(client, appointment, patient_headers)
+
+    response = client.get(f"/appointments/{appointment.id}", headers=other_headers)
+    assert response.status_code == 403
+
+
+def test_doctor_list_can_be_limited_to_the_clinic_day(client, db_session):
+    doctor, doctor_headers = _create_doctor(client, db_session)
+    patient, _ = _create_patient(client, db_session)
+    later = _make_appointment(db_session, doctor, patient, offset_minutes=20)
+    earlier = _make_appointment(db_session, doctor, patient)
+    yesterday = _make_appointment(db_session, doctor, patient, offset_minutes=-24 * 60)
+    tomorrow = _make_appointment(db_session, doctor, patient, offset_minutes=24 * 60)
+
+    today_only = client.get("/doctors/me/appointments?today=true", headers=doctor_headers)
+    assert today_only.status_code == 200
+    assert [a["id"] for a in today_only.json()] == [str(earlier.id), str(later.id)]
+
+    everything = client.get("/doctors/me/appointments", headers=doctor_headers)
+    assert {a["id"] for a in everything.json()} == {str(x.id) for x in (earlier, later, yesterday, tomorrow)}
+
+
+def test_doctor_list_shows_who_has_checked_in(client, db_session):
+    doctor, doctor_headers = _create_doctor(client, db_session)
+    a, a_headers = _create_patient(client, db_session)
+    b, _ = _create_patient(client, db_session)
+    appt_a = _make_appointment(db_session, doctor, a)
+    appt_b = _make_appointment(db_session, doctor, b, offset_minutes=20)
+    _check_in(client, appt_a, a_headers)
+
+    response = client.get("/doctors/me/appointments?today=true", headers=doctor_headers)
+    rows = {row["id"]: row for row in response.json()}
+    assert rows[str(appt_a.id)]["checked_in_at"] is not None
+    assert rows[str(appt_b.id)]["checked_in_at"] is None
+
+
+def test_doctor_list_excludes_other_doctors_and_is_doctor_only(client, db_session):
+    doctor, _ = _create_doctor(client, db_session)
+    _, other_headers = _create_doctor(client, db_session)
+    patient, patient_headers = _create_patient(client, db_session)
+    _make_appointment(db_session, doctor, patient)
+
+    other = client.get("/doctors/me/appointments?today=true", headers=other_headers)
+    assert other.status_code == 200
+    assert other.json() == []
+
+    denied = client.get("/doctors/me/appointments?today=true", headers=patient_headers)
+    assert denied.status_code == 403
+
+
+def _wait_until_subscribed(doctor_id, timeout=5.0):
+    """A doctor or admin socket gets no first message, so poll Redis until the server has subscribed."""
+    channel = queue_manager.channel_name(uuid.UUID(doctor_id))
+    deadline = monotonic() + timeout
+    while monotonic() < deadline:
+        if redis_client.pubsub_numsub(channel)[0][1] >= 1:
+            return
+        sleep(0.05)
+    raise AssertionError("the socket never subscribed to the doctor's channel")
+
+
+@pytest.mark.parametrize("viewer", ["doctor", "admin"])
+def test_staff_socket_receives_patient_check_in(client, db_session, viewer):
+    doctor, doctor_headers = _create_doctor(client, db_session)
+    patient, patient_headers = _create_patient(client, db_session)
+    appointment = _make_appointment(db_session, doctor, patient)
+    viewer_headers = doctor_headers if viewer == "doctor" else _make_user(db_session, UserRole.admin)[1]
+
+    with client.websocket_connect(f"/ws/queue/{doctor['id']}?token={_token(viewer_headers)}") as websocket:
+        _wait_until_subscribed(doctor["id"])
+
+        _check_in(client, appointment, patient_headers)
+        frames = _read_until_position_update(websocket)
+
+    assert frames[-1]["patient_id"] == patient["id"]
+    assert frames[-1]["position"] == 1
+
+
+def test_other_doctor_cannot_listen_to_this_doctors_queue(client, db_session):
+    doctor, _ = _create_doctor(client, db_session)
+    _, other_headers = _create_doctor(client, db_session)
+
+    with pytest.raises(WebSocketDisconnect) as refused:
+        with client.websocket_connect(f"/ws/queue/{doctor['id']}?token={_token(other_headers)}"):
+            pass
+    assert refused.value.code == 1008

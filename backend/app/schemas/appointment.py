@@ -29,3 +29,4 @@ class AppointmentRead(BaseModel):
     status: AppointmentStatus
     urgency_level: int
     created_at: datetime
+    checked_in_at: datetime | None = None

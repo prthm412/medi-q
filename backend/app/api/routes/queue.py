@@ -205,7 +205,7 @@ async def queue_websocket(
         patient = db.query(Patient).filter(Patient.user_id == user.id).first()
         patient_id = patient.id if patient else None
 
-        await websocket.accept()
+    await websocket.accept()
 
     # Subscribe before sending the first message, so an update published
     # in between cannot be lost.
