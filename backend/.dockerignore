@@ -1,5 +1,7 @@
 venv/
-__pycache__/
-*.pyc
+**/__pycache__/
+**/*.pyc
 .pytest_cache/
 .git/
+scheduler_engine/build/
+**/*.so
