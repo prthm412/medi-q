@@ -6,6 +6,7 @@ import { Signup } from "@/pages/Signup";
 import { PatientPortal } from "./pages/PatientPortal";
 import { DoctorPortal } from "@/pages/DoctorPortal";
 import { AdminDashboard } from "@/pages/AdminDashboard";
+import { Navbar } from "@/components/navbar";
 
 function RoleRedirect() {
   const { user } = useAuth();
@@ -19,6 +20,8 @@ function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
+        <Navbar />
+        <main className="px-4 pb-6 md:px-6">
         <Routes>
           <Route path="/login" element={<Login />} />
           <Route path="/signup" element={<Signup />} />
@@ -55,6 +58,7 @@ function App() {
             }
           />
         </Routes>
+        </main>
       </AuthProvider>
     </BrowserRouter>
   );

@@ -1,44 +1,41 @@
-import { useAuth } from "@/context/AuthContext";
 import { OptimizerPanel } from "./OptimizerPanel";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { SectionHeading } from "@/components/section-heading";
 import { AnalyticsPanel } from "./AnalyticsPanel"
 import { AuditLogPanel } from "./AuditLogPanel";
 
 export function AdminDashboard() {
-  const { logout } = useAuth();
 
   return (
-    <div className="max-w-5xl mx-auto p-8 space-y-6">
-      <div className="flex justify-between items-center">
-        <h1 className="text-2xl font-bold">Admin Dashboard</h1>
-        <Button variant="outline" onClick={logout}>Log out</Button>
-      </div>
+    <div className="space-y-10">
+      <h1 className="font-heading text-2xl font-medium">Admin Dashboard</h1>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Schedule Optimizer</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <OptimizerPanel />
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>Analytics</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <AnalyticsPanel />
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>Audit Log</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <AuditLogPanel />
-        </CardContent>
-      </Card>
+      <section id="optimizer" className="space-y-3">
+        <SectionHeading number="01" title="Schedule Optimizer" />
+        <Card>
+          <CardContent>
+            <OptimizerPanel />
+          </CardContent>
+        </Card>
+      </section>
+
+      <section id="analytics" className="space-y-3">
+        <SectionHeading number="02" title="Analytics" />
+        <Card>
+          <CardContent>
+            <AnalyticsPanel />
+          </CardContent>
+        </Card>
+      </section>
+
+      <section id="audit-log" className="space-y-3">
+        <SectionHeading number="03" title="Audit Log" />
+        <Card>
+          <CardContent>
+            <AuditLogPanel />
+          </CardContent>
+        </Card>
+      </section>
     </div>
   );
 }

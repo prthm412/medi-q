@@ -1,0 +1,89 @@
+/* Theme overrides for react-big-calendar. Unlayered on purpose: the library's
+   CSS is unlayered too, so layered Tailwind classes cannot beat it. */
+
+/* The library hardcodes #ddd on many selectors of different specificity,
+   so one scoped important rule recolors every grid line. */
+.rbc-calendar * {
+  border-color: var(--rule) !important;
+}
+.rbc-calendar .rbc-time-slot {
+  border-color: var(--border) !important;
+}
+
+.rbc-calendar .rbc-label,
+.rbc-calendar .rbc-header,
+.rbc-calendar .rbc-toolbar-label {
+  font-family: var(--font-label);
+}
+
+/* Available slots */
+.rbc-calendar .rbc-event,
+.rbc-calendar .rbc-day-slot .rbc-event {
+  background-color: var(--accent);
+  color: var(--primary);
+  border: 1px dotted var(--primary);
+  border-radius: 0;
+  font-family: var(--font-label);
+  font-size: 0.75rem;
+}
+.rbc-calendar .rbc-event.rbc-selected {
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+}
+.rbc-calendar .rbc-event:focus {
+  outline: 2px dotted var(--ring);
+  outline-offset: 2px;
+}
+
+/* Toolbar buttons */
+.rbc-calendar .rbc-toolbar button {
+  color: var(--foreground);
+  border: 1px dotted var(--rule);
+  border-radius: 0;
+  font-family: var(--font-ui);
+  font-size: 0.8rem;
+}
+.rbc-calendar .rbc-toolbar button:hover,
+.rbc-calendar .rbc-toolbar button:focus {
+  background-color: var(--accent);
+  color: var(--foreground);
+}
+.rbc-calendar .rbc-toolbar button:active,
+.rbc-calendar .rbc-toolbar button.rbc-active,
+.rbc-calendar .rbc-toolbar button:active:hover,
+.rbc-calendar .rbc-toolbar button:active:focus,
+.rbc-calendar .rbc-toolbar button.rbc-active:hover,
+.rbc-calendar .rbc-toolbar button.rbc-active:focus {
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+  box-shadow: none;
+}
+
+/* Today, selection, current time, popups */
+.rbc-calendar .rbc-today,
+.rbc-calendar .rbc-selected-cell {
+  background-color: var(--accent);
+}
+.rbc-calendar .rbc-off-range-bg {
+  background: var(--muted);
+}
+.rbc-calendar .rbc-off-range {
+  color: var(--muted-foreground);
+}
+.rbc-calendar .rbc-slot-selection {
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+}
+.rbc-calendar .rbc-current-time-indicator {
+  background-color: var(--primary);
+}
+.rbc-calendar .rbc-show-more {
+  background-color: transparent;
+  color: var(--primary);
+}
+.rbc-overlay {
+  background-color: var(--popover);
+  color: var(--popover-foreground);
+  border: 1px dotted var(--rule);
+  box-shadow: none;
+}
