@@ -1,7 +1,8 @@
 import uuid
 from datetime import date
+import pytest
 
-from app.core.security import create_access_token
+from app.core.security import create_access_token, hash_password
 from app.models.enums import UserRole
 from app.models.patient import Patient
 from app.models.user import User
@@ -26,7 +27,13 @@ def _make_user_with_token(db_session, suffix: str, role: UserRole):
     return user, {"Authorization": f"Bearer {token}"}
 
 
-# --- Signup / login happy paths, all three roles ---
+def _make_user_with_password(db_session, suffix: str, role: UserRole, password: str = "testpass123"):
+    user = User(email=f"{role.value}-{suffix}@example.com", hashed_password=hash_password(password), role=role)
+    db_session.add(user)
+    db_session.flush()
+    return user
+
+# --- Signup / login happy paths ---
 
 def test_signup_and_login_patient(client):
     suffix = uuid.uuid4().hex[:8]
@@ -40,18 +47,27 @@ def test_signup_and_login_patient(client):
     assert "access_token" in login.json()
 
 
-def test_signup_and_login_doctor(client):
-    suffix = uuid.uuid4().hex[:8]
-    user = _signup(client, suffix, UserRole.doctor)
-    assert user["role"] == "doctor"
-    assert _login(client, user["email"]).status_code == 200
+@pytest.mark.parametrize("role", [UserRole.doctor, UserRole.admin])
+def test_login_works_for_privileged_accounts(client, db_session, role):
+    user = _make_user_with_password(db_session, uuid.uuid4().hex[:8], role)
+    login = _login(client, user.email)
+    assert login.status_code == 200
+    assert "access_token" in login.json()
 
 
-def test_signup_and_login_admin(client):
-    suffix = uuid.uuid4().hex[:8]
-    user = _signup(client, suffix, UserRole.admin)
-    assert user["role"] == "admin"
-    assert _login(client, user["email"]).status_code == 200
+def test_signup_without_role_creates_patient(client):
+    email = f"patient-{uuid.uuid4().hex[:8]}@example.com"
+    response = client.post("/auth/signup", json={"email": email, "password": "testpass123"})
+    assert response.status_code == 201
+    assert response.json()["role"] == "patient"
+
+
+@pytest.mark.parametrize("role", ["doctor", "admin"])
+def test_public_signup_cannot_create_privileged_accounts(client, role):
+    email = f"{role}-{uuid.uuid4().hex[:8]}@example.com"
+    response = client.post("/auth/signup", json={"email": email, "password": "testpass123", "role": role})
+    assert response.status_code == 403
+    assert _login(client, email).status_code == 401  # no account was created
 
 
 def test_signup_duplicate_email_rejected(client):

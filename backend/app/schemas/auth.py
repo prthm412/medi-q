@@ -8,7 +8,7 @@ from app.models.enums import UserRole
 class UserSignup(BaseModel):
     email: EmailStr
     password: str
-    role: UserRole
+    role: UserRole = UserRole.patient
 
 
 class UserLogin(BaseModel):

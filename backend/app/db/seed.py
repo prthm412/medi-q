@@ -17,6 +17,8 @@ SEED_DOCTORS = [
     {"email": "dr.khan@mediq.dev", "name": "Dr. Ayesha Khan", "specialization": "Cardiology", "start": time(9, 0), "end": time(13, 0), "max_daily": 10},
 ]
 
+SEED_ADMIN_EMAIL = "admin@mediq.dev"
+
 SEED_PATIENTS = [
     {"email": "patient1@mediq.dev", "name": "Asha Verma", "dob": date(1990, 4, 12), "contact_info": "9990000001"},
     {"email": "patient2@mediq.dev", "name": "Rohan Gupta", "dob": date(1985, 11, 2), "contact_info": "9990000002"},
@@ -39,6 +41,8 @@ def get_or_create_user(db, email: str, role: UserRole) -> User:
 def seed() -> None:
     db = SessionLocal()
     try:
+        get_or_create_user(db, SEED_ADMIN_EMAIL, UserRole.admin)
+        
         for d in SEED_DOCTORS:
             user = get_or_create_user(db, d["email"], UserRole.doctor)
             if not db.query(Doctor).filter(Doctor.user_id == user.id).first():
