@@ -1,84 +1,101 @@
-import { useEffect, useRef, useState } from "react";
-import { getMyPatientProfile, getPatientAppointments } from "@/api/patients";
-import { checkIn, getQueuePosition } from "@/api/queue";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { getMyPatientProfile } from "@/api/patients";
+import { checkIn, getTodayVisit } from "@/api/queue";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import type { Appointment, QueuePositionUpdate } from "@/types";
+import type { QueueMessage, TodayVisit } from "@/types";
 import { buildWsUrl } from "@/config";
 
 export function QueueWidget() {
-  const [todaysAppointment, setTodaysAppointment] = useState<Appointment | null>(null);
-  const [patientId, setPatientId] = useState<string>("");
-  const [checkedIn, setCheckedIn] = useState(false);
-  const [position, setPosition] = useState<number | null>(null);
-  const [waitMinutes, setWaitMinutes] = useState<number | null>(null);
-  const wsRef = useRef<WebSocket | null>(null);
+  const [patientId, setPatientId] = useState("");
+  const [visit, setVisit] = useState<TodayVisit | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [error, setError] = useState("");
 
-  useEffect(() => {
-    async function load() {
-      const patient = await getMyPatientProfile();
-      setPatientId(patient.id);
-      const appointments = await getPatientAppointments(patient.id);
-      const today = new Date().toDateString();
-      const match = appointments.find(
-        (a) => a.status === "scheduled" && new Date(a.scheduled_time).toDateString() === today
-      );
-      setTodaysAppointment(match ?? null);
-      if (match) {
-        const existing = await getQueuePosition(match.id);
-        if (existing) {
-          setPosition(existing.position);
-          setWaitMinutes(existing.estimated_wait_minutes);
-          setCheckedIn(true);
-          connectWebSocket(match.doctor_id, patient.id);
-        }
-      }
+  const refresh = useCallback(async () => {
+    try {
+      const latest = await getTodayVisit();
+      setVisit(latest);
+      setError("");
+      return latest;
+    } catch {
+      setError("Could not load your queue status.");
+      return undefined;
+    } finally {
+      setLoaded(true);
     }
-    load();
   }, []);
 
-  function connectWebSocket(doctorId: string, ownPatientId: string) {
+  useEffect(() => {
+    getMyPatientProfile()
+      .then((patient) => setPatientId(patient.id))
+      .catch(() => setError("Could not load your queue status."));
+    void refresh();
+  }, [refresh]);
+
+  const doctorId = visit?.doctor_id;
+  const live = visit?.status === "scheduled" || visit?.status === "in_progress";
+
+  useEffect(() => {
+    if (!patientId || !doctorId || !live) return;
     const token = localStorage.getItem("mediqueue_token");
-    const wsUrl = buildWsUrl(`/ws/queue/${doctorId}`, { token: token ?? "" });
-    const ws = new WebSocket(wsUrl);
+    const ws = new WebSocket(buildWsUrl(`/ws/queue/${doctorId}`, { token: token ?? "" }));
     ws.onmessage = (event) => {
-      const data: QueuePositionUpdate = JSON.parse(event.data);
-      if (data.type === "position_update" && data.patient_id === ownPatientId) {
-        setPosition(data.position);
-        setWaitMinutes(data.estimated_wait_minutes);
+      const data: QueueMessage = JSON.parse(event.data);
+      if (data.patient_id !== patientId) return;
+      if (data.type === "position_update") {
+        setVisit((prev) =>
+          prev && prev.status === "scheduled" && prev.checked_in
+            ? { ...prev, position: data.position, estimated_wait_minutes: data.estimated_wait_minutes }
+            : prev
+        );
+      } else {
+        void refresh();
       }
     };
-    wsRef.current = ws;
-  }
-
-  useEffect(() => {
-    return () => wsRef.current?.close();
-  }, []);
+    return () => ws.close();
+  }, [patientId, doctorId, live, refresh]);
 
   async function handleCheckIn() {
-    if (!todaysAppointment) return;
-    const result = await checkIn(todaysAppointment.id);
-    setPosition(result.position);
-    setWaitMinutes(result.estimated_wait_minutes);
-    setCheckedIn(true);
-    connectWebSocket(todaysAppointment.doctor_id, patientId);
+    if (!visit) return;
+    try {
+      await checkIn(visit.appointment_id);
+      await refresh();
+    } catch {
+      const latest = await refresh();
+      if (!latest?.checked_in) setError("Could not check in. Please try again.");
+    }
   }
 
-  if (!todaysAppointment) {
-    return <p className="text-sm text-muted-foreground">No appointment scheduled for today.</p>;
+  if (!loaded) return null;
+
+  if (!visit) {
+    return <p className="text-sm text-muted-foreground">{error || "No appointment scheduled for today."}</p>;
+  }
+
+  let body: ReactNode;
+  if (visit.status === "in_progress") {
+    body = <p className="font-label text-lg text-primary">Your visit has started</p>;
+  } else if (visit.status === "completed") {
+    body = <p className="font-label text-lg text-primary">Visit completed</p>;
+  } else if (visit.status === "no_show") {
+    body = <p className="text-sm text-muted-foreground">This visit was marked as a no show.</p>;
+  } else if (!visit.checked_in) {
+    body = <Button onClick={handleCheckIn}>Check in</Button>;
+  } else {
+    body = (
+      <div className="space-y-1">
+        <p>Position: <span className="font-label text-lg text-primary">{visit.position}</span></p>
+        <p>Estimated wait: <span className="font-label text-lg text-primary">{visit.estimated_wait_minutes} min</span></p>
+      </div>
+    );
   }
 
   return (
     <Card>
-      <CardContent>
-        {!checkedIn ? (
-          <Button onClick={handleCheckIn}>Check in</Button>
-        ) : (
-          <div className="space-y-1">
-            <p>Position: <span className="font-label text-lg text-primary">{position}</span></p>
-            <p>Estimated wait: <span className="font-label text-lg text-primary">{waitMinutes} min</span></p>
-          </div>
-        )}
+      <CardContent className="space-y-2">
+        {body}
+        {error && <p className="text-sm text-destructive">{error}</p>}
       </CardContent>
     </Card>
   );

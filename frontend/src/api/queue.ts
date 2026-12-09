@@ -1,5 +1,5 @@
 import { apiClient } from "./client";
-import axios from "axios";
+import type { TodayVisit } from "@/types";
 
 interface CheckInResponse {
   patient_id: string;
@@ -14,12 +14,7 @@ export async function checkIn(appointmentId: string): Promise<CheckInResponse> {
   return response.data;
 }
 
-export async function getQueuePosition(appointmentId: string): Promise<CheckInResponse | null> {
-  try {
-    const response = await apiClient.get<CheckInResponse>(`/queue/position/${appointmentId}`);
-    return response.data;
-  } catch (error) {
-    if (axios.isAxiosError(error) && error.response?.status === 404) return null;
-    throw error;
-  }
+export async function getTodayVisit(): Promise<TodayVisit | null> {
+  const response = await apiClient.get<TodayVisit | null>("/queue/today");
+  return response.data;
 }

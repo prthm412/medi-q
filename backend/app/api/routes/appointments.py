@@ -115,6 +115,8 @@ def update_appointment_status(
         and payload.status != AppointmentStatus.scheduled
     )
 
+    status_changed = payload.status != appointment.status
+
     if payload.status == AppointmentStatus.in_progress and appointment.started_at is None:
         appointment.started_at = datetime.now(timezone.utc)
     appointment.status = payload.status
@@ -124,5 +126,9 @@ def update_appointment_status(
 
     if leaving_queue:
         queue_manager.remove_and_rebroadcast(appointment.doctor_id, appointment.patient_id)
-
+    if status_changed:
+        queue_manager.publish_visit_update(
+            appointment.doctor_id, appointment.patient_id, appointment.id, payload.status.value
+        )
+        
     return appointment

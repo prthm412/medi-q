@@ -64,6 +64,25 @@ export interface QueuePositionUpdate {
   estimated_wait_minutes: number;
 }
 
+export interface VisitUpdate {
+  type: "visit_update";
+  patient_id: string;
+  appointment_id: string;
+  status: AppointmentStatus;
+}
+
+export type QueueMessage = QueuePositionUpdate | VisitUpdate;
+
+export interface TodayVisit {
+  appointment_id: string;
+  doctor_id: string;
+  scheduled_time: string;
+  status: AppointmentStatus;
+  checked_in: boolean;
+  position: number | null;
+  estimated_wait_minutes: number | null;
+}
+
 export interface MedicalRecord {
   id: string;
   patient_id: string;
