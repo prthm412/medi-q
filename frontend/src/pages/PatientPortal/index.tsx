@@ -1,37 +1,39 @@
 import { BookingCalendar } from "./BookingCalendar";
 import { AppointmentHistory } from "./AppointmentHistory";
 import { QueueWidget } from "./QueueWidget";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
+import { SectionHeading } from "@/components/section-heading";
 import { useState } from "react";
 
 export function PatientPortal() {
   const [refreshKey, setRefreshKey] = useState(0);
 
   return (
-    <div className="max-w-5xl mx-auto p-8 space-y-6">
-      <div className="flex justify-between items-center">
-        <h1 className="text-2xl font-bold">Patient Portal</h1>
-      </div>
+    <div className="space-y-10">
+      <h1 className="font-heading text-2xl font-medium">Patient Portal</h1>
 
-      <QueueWidget key={refreshKey} />
+      <section id="queue" className="space-y-3">
+        <SectionHeading number="01" title="Live Queue" />
+        <QueueWidget key={refreshKey} />
+      </section>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Book an Appointment</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <BookingCalendar onBooked={() => setRefreshKey((k) => k + 1)} />
-        </CardContent>
-      </Card>
+      <section id="book" className="space-y-3">
+        <SectionHeading number="02" title="Book an Appointment" />
+        <Card>
+          <CardContent>
+            <BookingCalendar onBooked={() => setRefreshKey((k) => k + 1)} />
+          </CardContent>
+        </Card>
+      </section>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Appointment History</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <AppointmentHistory key={refreshKey} />
-        </CardContent>
-      </Card>
+      <section id="history" className="space-y-3">
+        <SectionHeading number="03" title="Appointment History" />
+        <Card>
+          <CardContent>
+            <AppointmentHistory key={refreshKey} />
+          </CardContent>
+        </Card>
+      </section>
     </div>
   );
 }

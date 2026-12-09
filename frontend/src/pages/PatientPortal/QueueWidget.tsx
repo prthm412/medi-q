@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { getMyPatientProfile, getPatientAppointments } from "@/api/patients";
 import { checkIn, getQueuePosition } from "@/api/queue";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import type { Appointment, QueuePositionUpdate } from "@/types";
 import { buildWsUrl } from "@/config";
 
@@ -65,21 +65,18 @@ export function QueueWidget() {
   }
 
   if (!todaysAppointment) {
-    return <p className="text-sm text-slate-500">No appointment scheduled for today.</p>;
+    return <p className="text-sm text-muted-foreground">No appointment scheduled for today.</p>;
   }
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>Live Queue</CardTitle>
-      </CardHeader>
       <CardContent>
         {!checkedIn ? (
           <Button onClick={handleCheckIn}>Check in</Button>
         ) : (
           <div className="space-y-1">
-            <p>Position: <span className="font-bold">{position}</span></p>
-            <p>Estimated wait: <span className="font-bold">{waitMinutes} min</span></p>
+            <p>Position: <span className="font-label text-lg text-primary">{position}</span></p>
+            <p>Estimated wait: <span className="font-label text-lg text-primary">{waitMinutes} min</span></p>
           </div>
         )}
       </CardContent>

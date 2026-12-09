@@ -21,6 +21,7 @@ function App() {
     <BrowserRouter>
       <AuthProvider>
         <Navbar />
+        <main className="px-4 pb-6 md:px-6">
         <Routes>
           <Route path="/login" element={<Login />} />
           <Route path="/signup" element={<Signup />} />
@@ -57,6 +58,7 @@ function App() {
             }
           />
         </Routes>
+        </main>
       </AuthProvider>
     </BrowserRouter>
   );

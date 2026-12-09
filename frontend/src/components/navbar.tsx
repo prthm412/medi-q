@@ -29,7 +29,7 @@ export function Navbar() {
   const sections = user ? SECTION_LINKS[user.role] : [];
 
   return (
-    <header className="mb-3 grid h-9 grid-cols-[1fr_auto_1fr] items-center gap-3 border-b border-dotted border-rule bg-background/60 backdrop-blur-md">
+    <header className="mb-3 px-4 md:px-6 grid h-9 grid-cols-[1fr_auto_1fr] items-center gap-3 border-b border-dotted border-rule bg-background/60 backdrop-blur-md">
       <Link to="/" className="justify-self-start font-heading text-sm font-medium">
         Medi-Q
       </Link>

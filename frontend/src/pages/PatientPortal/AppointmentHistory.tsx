@@ -39,7 +39,7 @@ export function AppointmentHistory() {
     }
   }
 
-  if (loading) return <p className="text-sm text-slate-500">Loading...</p>;
+  if (loading) return <p className="text-sm text-muted-foreground">Loading...</p>;
 
   return (
     <Table>
@@ -60,14 +60,14 @@ export function AppointmentHistory() {
             <TableCell>
               <Badge variant={statusVariant[a.status]}>{a.status}</Badge>
             </TableCell>
-                        <TableCell>
+            <TableCell>{a.urgency_level}</TableCell>
+            <TableCell>
               {a.status === "completed" && (
                 <Button size="sm" variant="outline" onClick={() => handlePrescription(a.id)}>
                   Prescription
                 </Button>
               )}
             </TableCell>
-            <TableCell>{a.urgency_level}</TableCell>
           </TableRow>
         ))}
       </TableBody>

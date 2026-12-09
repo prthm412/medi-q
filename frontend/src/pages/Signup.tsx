@@ -28,7 +28,7 @@ export function Signup() {
   }
 
   return (
-    <div className="flex min-h-[calc(100svh-6rem)] items-center justify-center">
+    <div className="flex min-h-[calc(100svh-7.5rem)] items-center justify-center">
       <Card className="w-full max-w-sm">
         <CardHeader>
           <CardTitle>Create Account</CardTitle>

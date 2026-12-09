@@ -3,6 +3,7 @@ import { Calendar, dateFnsLocalizer, type SlotInfo } from "react-big-calendar";
 import { format, parse, startOfWeek, getDay } from "date-fns";
 import { enUS } from "date-fns/locale";
 import "react-big-calendar/lib/css/react-big-calendar.css";
+import "./calendar-theme.css";
 import { listDoctors, getDoctorAvailability } from "@/api/doctors";
 import { createAppointment } from "@/api/appointments";
 import { getMyPatientProfile } from "@/api/patients";
@@ -95,7 +96,7 @@ export function BookingCalendar({ onBooked }: { onBooked?: () => void }) {
 
   return (
     <div className="space-y-4">
-      <div className="max-w-xs">
+      <div className="max-w-xs space-y-2">
         <Label>Doctor</Label>
         <Select value={selectedDoctorId} onValueChange={handleDoctorChange}>
           <SelectTrigger><SelectValue placeholder="Select a doctor" /></SelectTrigger>
@@ -133,7 +134,7 @@ export function BookingCalendar({ onBooked }: { onBooked?: () => void }) {
           <DialogHeader>
             <DialogTitle>Confirm booking</DialogTitle>
           </DialogHeader>
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-muted-foreground">
             {selectedSlot && format(selectedSlot, "PPpp")}
           </p>
           <div className="space-y-2">
