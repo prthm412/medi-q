@@ -14,3 +14,6 @@ export function buildWsUrl(path: string, params: Record<string, string> = {}): s
   }
   return url.toString();
 }
+
+// Public link back to the main portfolio site.
+export const PORTFOLIO_URL = "https://prathmeshmathur.com";
