@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { authErrorMessage } from "@/api/errors";
 
 export function Signup() {
   const [email, setEmail] = useState("");
@@ -19,8 +20,8 @@ export function Signup() {
     try {
       await signup(email, password, "patient");
       navigate("/");
-    } catch {
-      setError("Signup failed: email may already be in use");
+    } catch (err) {
+      setError(authErrorMessage(err, "signup"));
     }
   }
 

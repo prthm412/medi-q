@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import type { Doctor } from "@/types";
+import { isAxiosError } from "axios";
 
 const locales = { "en-US": enUS };
 const localizer = dateFnsLocalizer({
@@ -79,7 +80,6 @@ export function BookingCalendar({ onBooked }: { onBooked?: () => void }) {
       await createAppointment({
         patient_id: patient.id,
         doctor_id: selectedDoctorId,
-        room_id: 1,
         scheduled_time: selectedSlot.toISOString(),
         urgency_level: Number(urgencyLevel),
       });
@@ -87,8 +87,13 @@ export function BookingCalendar({ onBooked }: { onBooked?: () => void }) {
       onBooked?.();
       setSelectedSlot(null);
       loadAvailability(selectedDoctorId, selectedSlot);
-    } catch {
-      setMessage("Booking failed, slot may already be taken.");
+    } catch (err) {
+      const taken = isAxiosError(err) && err.response?.status === 409;
+      setMessage(taken ? "That slot was just taken. Please pick another." : "Booking failed. Please try again.");
+      if (taken) {
+        loadAvailability(selectedDoctorId, selectedSlot);
+        setSelectedSlot(null);
+      }
     } finally {
       setBooking(false);
     }

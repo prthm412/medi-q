@@ -4,7 +4,7 @@ import type { Appointment, AppointmentStatus } from "@/types";
 interface CreateAppointmentPayload {
   patient_id: string;
   doctor_id: string;
-  room_id: number;
+  room_id?: number;
   scheduled_time: string;
   urgency_level: number;
 }

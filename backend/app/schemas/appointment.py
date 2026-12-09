@@ -9,7 +9,7 @@ from app.models.enums import AppointmentStatus
 class AppointmentCreate(BaseModel):
     patient_id: uuid.UUID
     doctor_id: uuid.UUID
-    room_id: int
+    room_id: int | None = None
     scheduled_time: datetime
     urgency_level: int = Field(ge=1, le=5)
 

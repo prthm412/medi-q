@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from datetime import datetime, timezone
+from itertools import count
 
 from app.api.deps import get_current_user, require_role
 from app.db.session import get_db
@@ -32,6 +33,11 @@ def _assert_can_view_appointment(db: Session, current_user: User, appointment: A
             return
     raise HTTPException(status_code=403, detail="Not authorized to view this appointment")
 
+def _first_free_room(db: Session, scheduled_time: datetime) -> int:
+    taken = {
+        room for (room,) in db.query(Appointment.room_id).filter(Appointment.scheduled_time == scheduled_time)
+    }
+    return next(n for n in count(1) if n not in taken)
 
 @router.post(
     "", response_model=AppointmentRead, status_code=status.HTTP_201_CREATED,
@@ -52,16 +58,25 @@ def create_appointment(
     if not db.query(Doctor).filter(Doctor.id == payload.doctor_id).first():
         raise HTTPException(status_code=404, detail="Doctor not found")
 
-    appointment = Appointment(**payload.model_dump())
-    db.add(appointment)
-    try:
-        db.flush()
-    except IntegrityError:
-        db.rollback()
-        raise HTTPException(
-            status_code=409,
-            detail="This doctor or room is already booked for the requested time slot",
-        )
+    data = payload.model_dump()
+    auto_room = data["room_id"] is None
+    attempts = 3 if auto_room else 1
+
+    for attempt in range(attempts):
+        if auto_room:
+            data["room_id"] = _first_free_room(db, payload.scheduled_time)
+        appointment = Appointment(**data)
+        try:
+            with db.begin_nested():
+                db.add(appointment)
+                db.flush()
+            break
+        except IntegrityError:
+            if attempt == attempts - 1:
+                raise HTTPException(
+                    status_code=409,
+                    detail="This doctor or room is already booked for the requested time slot",
+                )
     log_access(db, current_user, AuditAction.create, Appointment.__tablename__, [appointment.id])
     db.commit()
     db.refresh(appointment)
