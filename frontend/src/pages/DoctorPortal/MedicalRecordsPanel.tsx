@@ -37,10 +37,10 @@ export function MedicalRecordsPanel({ patientId, appointmentId }: Props) {
   return (
     <div className="space-y-4">
       <div className="space-y-2 max-h-60 overflow-y-auto">
-        {records.length === 0 && <p className="text-sm text-slate-500">No records yet.</p>}
+        {records.length === 0 && <p className="text-sm text-muted-foreground">No records yet.</p>}
         {records.map((r) => (
-          <div key={r.id} className="border rounded p-2 text-sm">
-            <p className="text-slate-500">{new Date(r.created_at).toLocaleString()}</p>
+          <div key={r.id} className="border border-rule p-2 text-sm">
+            <p className="text-muted-foreground">{new Date(r.created_at).toLocaleString()}</p>
             <p>{r.notes}</p>
           </div>
         ))}
@@ -49,13 +49,13 @@ export function MedicalRecordsPanel({ patientId, appointmentId }: Props) {
       {!alreadyHasRecordForThisVisit && (
         <div className="space-y-2">
           <textarea
-            className="w-full border rounded p-2 text-sm"
+            className="w-full border border-input bg-transparent p-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dotted focus-visible:outline-ring dark:bg-input/30"
             rows={3}
             placeholder="Notes for this visit"
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
           />
-          {error && <p className="text-sm text-red-600">{error}</p>}
+          {error && <p className="text-sm text-destructive">{error}</p>}
           <Button onClick={handleSave} disabled={saving || !notes}>
             {saving ? "Saving..." : "Save note"}
           </Button>

@@ -1,22 +1,21 @@
 import { TodaysSchedule } from "./TodaysSchedule";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
+import { SectionHeading } from "@/components/section-heading";
 
 export function DoctorPortal() {
 
   return (
-    <div className="max-w-5xl mx-auto p-8 space-y-6">
-      <div className="flex justify-between items-center">
-        <h1 className="text-2xl font-bold">Doctor Portal</h1>
-      </div>
+    <div className="space-y-10">
+      <h1 className="font-heading text-2xl font-medium">Doctor Portal</h1>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Today's Schedule</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <TodaysSchedule />
-        </CardContent>
-      </Card>
+      <section id="schedule" className="space-y-3">
+        <SectionHeading number="01" title="Today's Schedule" />
+        <Card>
+          <CardContent>
+            <TodaysSchedule />
+          </CardContent>
+        </Card>
+      </section>
     </div>
   );
 }
