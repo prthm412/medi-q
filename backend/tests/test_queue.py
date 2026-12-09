@@ -1,10 +1,13 @@
 import uuid
 from datetime import datetime, time, timezone
+from zoneinfo import ZoneInfo
 
 from app.core.security import create_access_token
+from app.core.config import settings
 from app.models.enums import UserRole
 from app.models.user import User
 
+CLINIC_TZ = ZoneInfo(settings.CLINIC_TIMEZONE)
 
 def _make_user(db_session, suffix: str, role: UserRole):
     user = User(email=f"{role.value}-{suffix}@test.local", hashed_password="x", role=role)
@@ -46,9 +49,13 @@ def _today_at(hour: int, minute: int = 0) -> str:
     # Check-in deliberately only accepts same-day appointments — see queue.py —
     # so every appointment booked in this file uses *today's* date, not a
     # fixed future date like test_appointments.py uses.
-    today = datetime.now(timezone.utc).date()
-    return datetime.combine(today, time(hour, minute), tzinfo=timezone.utc).isoformat().replace("+00:00", "Z")
-
+    today = datetime.now(CLINIC_TZ).date()
+    return (
+        datetime.combine(today, time(hour, minute), tzinfo=CLINIC_TZ)
+        .astimezone(timezone.utc)
+        .isoformat()
+        .replace("+00:00", "Z")
+    )
 
 def _book(client, doctor_id, patient_id, headers, room_id, hour, minute=0):
     payload = {

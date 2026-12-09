@@ -27,6 +27,9 @@ SEED_PATIENTS = [
     {"email": "patient5@mediq.dev", "name": "Priya Das", "dob": date(1995, 9, 15), "contact_info": "9990000005"},
 ]
 
+def seed_emails() -> set[str]:
+    return {SEED_ADMIN_EMAIL, *(d["email"] for d in SEED_DOCTORS), *(p["email"] for p in SEED_PATIENTS)}
+
 
 def get_or_create_user(db, email: str, role: UserRole) -> User:
     user = db.query(User).filter(User.email == email).first()
@@ -38,33 +41,43 @@ def get_or_create_user(db, email: str, role: UserRole) -> User:
     return user
 
 
+def apply_seed(db, restore: bool = False) -> None:
+    """Create the seed accounts and profiles. With restore=True, existing profiles go back to the seed values."""
+    get_or_create_user(db, SEED_ADMIN_EMAIL, UserRole.admin)
+
+    for d in SEED_DOCTORS:
+        user = get_or_create_user(db, d["email"], UserRole.doctor)
+        doctor = db.query(Doctor).filter(Doctor.user_id == user.id).first()
+        if doctor is None:
+            doctor = Doctor(user_id=user.id)
+            db.add(doctor)
+        elif not restore:
+            continue
+        doctor.name = d["name"]
+        doctor.specialization = d["specialization"]
+        doctor.working_hours_start = d["start"]
+        doctor.working_hours_end = d["end"]
+        doctor.max_daily_patients = d["max_daily"]
+
+    for p in SEED_PATIENTS:
+        user = get_or_create_user(db, p["email"], UserRole.patient)
+        patient = db.query(Patient).filter(Patient.user_id == user.id).first()
+        if patient is None:
+            patient = Patient(user_id=user.id)
+            db.add(patient)
+        elif not restore:
+            continue
+        patient.name = p["name"]
+        patient.dob = p["dob"]
+        patient.contact_info = p["contact_info"]
+
+    db.flush()
+
+
 def seed() -> None:
     db = SessionLocal()
     try:
-        get_or_create_user(db, SEED_ADMIN_EMAIL, UserRole.admin)
-        
-        for d in SEED_DOCTORS:
-            user = get_or_create_user(db, d["email"], UserRole.doctor)
-            if not db.query(Doctor).filter(Doctor.user_id == user.id).first():
-                db.add(Doctor(
-                    user_id=user.id,
-                    name=d["name"],
-                    specialization=d["specialization"],
-                    working_hours_start=d["start"],
-                    working_hours_end=d["end"],
-                    max_daily_patients=d["max_daily"],
-                ))
-
-        for p in SEED_PATIENTS:
-            user = get_or_create_user(db, p["email"], UserRole.patient)
-            if not db.query(Patient).filter(Patient.user_id == user.id).first():
-                db.add(Patient(
-                    user_id=user.id,
-                    name=p["name"],
-                    dob=p["dob"],
-                    contact_info=p["contact_info"],
-                ))
-
+        apply_seed(db)
         db.commit()
         print("Seed complete.")
     finally:

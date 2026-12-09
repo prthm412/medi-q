@@ -34,6 +34,7 @@ services:
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
       JWT_ALGORITHM: HS256
       CLINIC_TIMEZONE: ${CLINIC_TIMEZONE:?Set CLINIC_TIMEZONE in .env}
+      DEMO_MODE: ${DEMO_MODE:-false}
     command:
       - sh
       - -c
@@ -44,6 +45,9 @@ services:
           exit 1
         fi
         alembic upgrade head
+        if [ "$$DEMO_MODE" = "true" ]; then
+          python -m app.db.reset_demo
+        fi
         exec uvicorn app.main:app --host 0.0.0.0 --port 8000
     depends_on:
       db:
