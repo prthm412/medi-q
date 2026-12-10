@@ -1,5 +1,5 @@
 import { apiClient } from "./client";
-import { API_BASE_URL, embedAccountKey, type EmbedRole } from "@/config";
+import { API_BASE_URL, EMBED_ROLE, embedAccountKey, type EmbedRole } from "@/config";
 
 export const DEMO_PASSWORD = "seed_password_123";
 
@@ -17,6 +17,8 @@ export async function getDemoStatus(): Promise<boolean> {
 
 export async function resetDemoData(): Promise<void> {
   await apiClient.post("/demo/reset");
+  // An embedded admin view tells the demo page, so the other panes reload with the fresh data.
+  if (EMBED_ROLE) window.parent.postMessage({ type: "mediq-demo-reset" }, window.location.origin);
 }
 
 // Resets the data only when the new day has no visits yet. Safe to call on every page load.

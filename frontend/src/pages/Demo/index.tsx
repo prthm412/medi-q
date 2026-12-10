@@ -100,6 +100,16 @@ export function Demo() {
     return () => window.removeEventListener("keydown", onKey);
   }, [adminOpen]);
 
+    useEffect(() => {
+    function onMessage(event: MessageEvent) {
+      if (event.origin === window.location.origin && event.data?.type === "mediq-demo-reset") {
+        setRestarts((n) => n + 1); // reloads the patient and doctor panes and clears the events panel
+      }
+    }
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, []);
+
   function openAdmin() {
     setAdminLoads((n) => n + 1); // a fresh load each time, so the numbers are current
     setAdminOpen(true);
