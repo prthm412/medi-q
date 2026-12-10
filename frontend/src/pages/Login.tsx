@@ -48,6 +48,16 @@ export function Login() {
           <CardTitle>Medi-Q Login</CardTitle>
         </CardHeader>
         <CardContent>
+          {demoEnabled && (
+            <div className="mb-6 space-y-2 pb-4" style={{ borderBottom: "1px dotted var(--rule)" }}>
+              <Button asChild className="w-full">
+                <Link to="/demo">Start guided demo</Link>
+              </Button>
+              <p className="text-center font-label text-xs text-muted-foreground">
+                Patient and doctor side by side, with a short walkthrough. No sign-up.
+              </p>
+            </div>
+          )}
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="email">Email</Label>
@@ -62,7 +72,7 @@ export function Login() {
           </form>
           {demoEnabled && (
             <div className="mt-6 space-y-2 pt-4" style={{ borderTop: "1px dotted var(--rule)" }}>
-              <p className="font-label text-xs text-muted-foreground">Try the demo (synthetic data)</p>
+              <p className="font-label text-xs text-muted-foreground">Or sign in as one role (synthetic data)</p>
               <div className="grid grid-cols-3 gap-2">
                 {DEMO_ACCOUNTS.map((account) => (
                   <Button

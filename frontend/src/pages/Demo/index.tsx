@@ -1,6 +1,13 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { DEMO_ACCOUNTS, PATIENT_CHOICES, demoEmailFor, getDemoStatus } from "@/api/demo";
+import {
+  DEMO_ACCOUNTS,
+  PATIENT_CHOICES,
+  demoEmailFor,
+  ensureDemoFresh,
+  getDemoStatus,
+  restartDemo,
+} from "@/api/demo";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { embedAccountKey, embedTokenKey, type EmbedRole } from "@/config";
@@ -55,16 +62,32 @@ function Pane({
 }
 
 export function Demo() {
-  const [status, setStatus] = useState<"loading" | "on" | "off" | "error">("loading");
+  const [status, setStatus] = useState<"loading" | "preparing" | "on" | "off" | "error">("loading");
   const [adminOpen, setAdminOpen] = useState(false);
   const [adminLoads, setAdminLoads] = useState(0);
   const [patientEmail, setPatientEmail] = useState(() => demoEmailFor("patient"));
   const [patientLoads, setPatientLoads] = useState(0);
   const [focus, setFocus] = useState<Focus>(null);
+  const [restarts, setRestarts] = useState(0);
+  const [restarting, setRestarting] = useState(false);
+  const [restartFailed, setRestartFailed] = useState(false);
 
   useEffect(() => {
     getDemoStatus()
-      .then((on) => setStatus(on ? "on" : "off"))
+      .then(async (on) => {
+        if (!on) {
+          setStatus("off");
+          return;
+        }
+        // On the first visit of a new day this rebuilds today's visits, which takes a few seconds.
+        setStatus("preparing");
+        try {
+          await ensureDemoFresh();
+        } catch {
+          // old data is better than no demo, so carry on
+        }
+        setStatus("on");
+      })
       .catch(() => setStatus("error"));
   }, []);
 
@@ -93,8 +116,26 @@ export function Demo() {
     setPatientLoads((n) => n + 1); // a fresh frame signs in as the chosen account
   }
 
-  if (status === "loading") {
-    return <p className="py-16 text-center text-sm text-muted-foreground">Loading the demo...</p>;
+  async function restart() {
+    setRestarting(true);
+    setRestartFailed(false);
+    try {
+      await restartDemo();
+      setAdminLoads((n) => (n > 0 ? n + 1 : n)); // reload the admin view if it was ever opened
+      setRestarts((n) => n + 1); // fresh frames and a cleared events panel
+    } catch {
+      setRestartFailed(true);
+    } finally {
+      setRestarting(false);
+    }
+  }
+
+  if (status === "loading" || status === "preparing") {
+    return (
+      <p className="py-16 text-center text-sm text-muted-foreground">
+        {status === "loading" ? "Loading the demo..." : "Preparing today's demo data. This takes a few seconds."}
+      </p>
+    );
   }
 
   if (status === "error") {
@@ -142,6 +183,10 @@ export function Demo() {
           <Link to="/login" className="font-label text-xs text-muted-foreground underline hover:text-foreground">
             open the full app
           </Link>
+          {restartFailed && <span className="font-label text-xs text-destructive">Restart failed, try again.</span>}
+          <Button size="sm" variant="outline" onClick={restart} disabled={restarting}>
+            {restarting ? "Restarting..." : "Restart demo"}
+          </Button>
           <Button size="sm" variant={focus === "admin" ? "default" : "outline"} onClick={openAdmin}>
             Admin view
           </Button>
@@ -150,12 +195,12 @@ export function Demo() {
 
       <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <GuideBar onOpenAdmin={openAdmin} onFocusChange={setFocus} />
-        <EventFeed />
+        <EventFeed key={restarts} />
       </div>
 
       <div className="grid gap-3 lg:grid-cols-2">
-        <Pane role="patient" label={patientLabel} frameKey={patientLoads} highlighted={focus === "patient"} />
-        <Pane role="doctor" label={paneTitle("doctor")} highlighted={focus === "doctor"} />
+        <Pane role="patient" label={patientLabel} frameKey={patientLoads + restarts} highlighted={focus === "patient"} />
+        <Pane role="doctor" label={paneTitle("doctor")} frameKey={restarts} highlighted={focus === "doctor"} />
       </div>
 
 
