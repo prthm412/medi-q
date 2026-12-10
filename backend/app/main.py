@@ -1,5 +1,5 @@
 from fastapi import FastAPI
-from app.api.routes import appointments, auth, doctors, documents, medical_records, patients, queue, schedule, analytics, audit_logs
+from app.api.routes import appointments, auth, doctors, documents, medical_records, patients, queue, schedule, analytics, audit_logs, demo
 from fastapi.middleware.cors import CORSMiddleware
 
 app = FastAPI(title="Medi-Q API", version="0.1.0")
@@ -22,6 +22,7 @@ app.include_router(medical_records.router)
 app.include_router(schedule.router)
 app.include_router(analytics.router)
 app.include_router(audit_logs.router)
+app.include_router(demo.router)
 
 @app.get("/health")
 def health_check():

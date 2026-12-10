@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from app.core.security import create_access_token, hash_password, verify_password
 from app.db.session import get_db
 from app.models.user import User
+from app.models.enums import UserRole
 from app.schemas.auth import Token, UserLogin, UserRead, UserSignup
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -11,6 +12,9 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 @router.post("/signup", response_model=UserRead, status_code=status.HTTP_201_CREATED)
 def signup(payload: UserSignup, db: Session = Depends(get_db)):
+    if payload.role != UserRole.patient:
+        raise HTTPException(status_code=403, detail="Public signup creates patient accounts only")
+
     if db.query(User).filter(User.email == payload.email).first():
         raise HTTPException(status_code=409, detail="Email already registered")
 

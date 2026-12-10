@@ -35,6 +35,7 @@ export interface Appointment {
   status: AppointmentStatus;
   urgency_level: number;
   created_at: string;
+  checked_in_at: string | null;
 }
 
 export interface AvailabilityResponse {
@@ -62,6 +63,25 @@ export interface QueuePositionUpdate {
   patient_id: string;
   position: number;
   estimated_wait_minutes: number;
+}
+
+export interface VisitUpdate {
+  type: "visit_update";
+  patient_id: string;
+  appointment_id: string;
+  status: AppointmentStatus;
+}
+
+export type QueueMessage = QueuePositionUpdate | VisitUpdate;
+
+export interface TodayVisit {
+  appointment_id: string;
+  doctor_id: string;
+  scheduled_time: string;
+  status: AppointmentStatus;
+  checked_in: boolean;
+  position: number | null;
+  estimated_wait_minutes: number | null;
 }
 
 export interface MedicalRecord {

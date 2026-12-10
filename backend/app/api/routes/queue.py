@@ -1,5 +1,6 @@
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta, time
+import json
 
 from fastapi import APIRouter, Depends, HTTPException, Query, WebSocket, WebSocketDisconnect
 from sqlalchemy.orm import Session
@@ -15,13 +16,31 @@ from app.models.doctor import Doctor
 from app.models.enums import AppointmentStatus, UserRole
 from app.models.patient import Patient
 from app.models.user import User
-from app.schemas.queue import CheckInRequest, QueuePositionResponse
+from app.schemas.queue import CheckInRequest, QueuePositionResponse, TodayVisitResponse
 from app.services import queue_manager
 from app.services.audit import AuditAction, log_access
 
 router = APIRouter(tags=["queue"])
 CLINIC_TZ = ZoneInfo(settings.CLINIC_TIMEZONE)
 
+def _clinic_day_bounds() -> tuple[datetime, datetime]:
+    today = datetime.now(CLINIC_TZ).date()
+    start = datetime.combine(today, time.min, tzinfo=CLINIC_TZ)
+    end = datetime.combine(today + timedelta(days=1), time.min, tzinfo=CLINIC_TZ)
+    return start, end
+
+
+def _live_position(appointment: Appointment) -> dict:
+    """Position for a checked-in, still scheduled appointment.
+
+    Redis is a cache of what Postgres knows: if the entry is missing, rebuild it
+    from checked_in_at."""
+    position_data = queue_manager.get_position(appointment.doctor_id, appointment.patient_id)
+    if position_data is None:
+        position_data = queue_manager.check_in(
+            appointment.doctor_id, appointment.patient_id, appointment.checked_in_at
+        )
+    return position_data
 
 @router.post("/queue/checkin", response_model=QueuePositionResponse, status_code=201)
 def check_in(
@@ -45,12 +64,15 @@ def check_in(
     if appointment.scheduled_time.astimezone(CLINIC_TZ).date() != today:
         raise HTTPException(status_code=400, detail="Check-in is only allowed on the day of the appointment")
 
-    position_data = queue_manager.check_in(appointment.doctor_id, appointment.patient_id)
-    if position_data is None:
+    if appointment.checked_in_at is not None:
         raise HTTPException(status_code=409, detail="Already checked in")
     appointment.checked_in_at = datetime.now(timezone.utc)
     log_access(db, current_user, AuditAction.check_in, Appointment.__tablename__, [appointment.id])
     db.commit()
+
+    position_data = queue_manager.check_in(
+        appointment.doctor_id, appointment.patient_id, appointment.checked_in_at
+    )
 
     return QueuePositionResponse(patient_id=appointment.patient_id, **position_data)
 
@@ -69,11 +91,89 @@ def get_queue_position(
         if not patient or appointment.patient_id != patient.id:
             raise HTTPException(status_code=404, detail="Appointment not found")
 
-    position_data = queue_manager.get_position(appointment.doctor_id, appointment.patient_id)
-    if position_data is None:
+    same_day = appointment.scheduled_time.astimezone(CLINIC_TZ).date() == datetime.now(CLINIC_TZ).date()
+    if appointment.status != AppointmentStatus.scheduled or appointment.checked_in_at is None or not same_day:
         raise HTTPException(status_code=404, detail="Not checked in")
 
+    position_data = _live_position(appointment)
     return QueuePositionResponse(patient_id=appointment.patient_id, **position_data)
+
+@router.get("/queue/today", response_model=TodayVisitResponse | None)
+def get_today_visit(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(UserRole.patient)),
+):
+    """The patient's visit for today (clinic date) and where it stands, or null."""
+    patient = db.query(Patient).filter(Patient.user_id == current_user.id).first()
+    if not patient:
+        return None
+
+    day_start, day_end = _clinic_day_bounds()
+    appointments = (
+        db.query(Appointment)
+        .filter(
+            Appointment.patient_id == patient.id,
+            Appointment.scheduled_time >= day_start,
+            Appointment.scheduled_time < day_end,
+        )
+        .all()
+    )
+    if not appointments:
+        return None
+
+    def priority(a: Appointment):
+        timestamp = a.scheduled_time.timestamp()
+        if a.status == AppointmentStatus.in_progress:
+            return (0, timestamp)
+        if a.status == AppointmentStatus.scheduled and a.checked_in_at is not None:
+            return (1, timestamp)
+        if a.status == AppointmentStatus.scheduled:
+            return (2, timestamp)
+        return (3, -timestamp)
+
+    visit = min(appointments, key=priority)
+    waiting = visit.status == AppointmentStatus.scheduled and visit.checked_in_at is not None
+    position_data = _live_position(visit) if waiting else {}
+    return TodayVisitResponse(
+        appointment_id=visit.id,
+        doctor_id=visit.doctor_id,
+        scheduled_time=visit.scheduled_time,
+        status=visit.status,
+        checked_in=visit.checked_in_at is not None,
+        **position_data,
+    )
+
+def initial_position_message(db: Session, doctor_id: uuid.UUID, patient_id: uuid.UUID) -> dict | None:
+    """The position message a patient gets on connecting, or None.
+
+    Postgres decides: the patient needs a checked-in, still scheduled appointment
+    with this doctor today. Redis only supplies the position, so a leftover entry
+    from an earlier visit never shows up as a position."""
+    day_start, day_end = _clinic_day_bounds()
+    appointment = (
+        db.query(Appointment)
+        .filter(
+            Appointment.patient_id == patient_id,
+            Appointment.doctor_id == doctor_id,
+            Appointment.status == AppointmentStatus.scheduled,
+            Appointment.checked_in_at.is_not(None),
+            Appointment.scheduled_time >= day_start,
+            Appointment.scheduled_time < day_end,
+        )
+        .order_by(Appointment.checked_in_at)
+        .first()
+    )
+    if appointment is None:
+        return None
+
+    position_data = _live_position(appointment)
+    return {"type": "position_update", "patient_id": str(patient_id), **position_data}
+
+def message_visible_to(role: UserRole, patient_id: uuid.UUID | None, raw_message: str) -> bool:
+    """Doctors and admins see the whole channel; a patient sees only their own messages."""
+    if role != UserRole.patient:
+        return True
+    return patient_id is not None and json.loads(raw_message).get("patient_id") == str(patient_id)
 
 @router.websocket("/ws/queue/{doctor_id}")
 async def queue_websocket(
@@ -107,25 +207,21 @@ async def queue_websocket(
 
     await websocket.accept()
 
-    # Send the connecting patient their own current position right away,
-    # rather than making them wait for someone else's status to change first.
-    if patient_id is not None:
-        position_data = queue_manager.get_position(doctor_id, patient_id)
-        if position_data is not None:
-            await websocket.send_json({
-                "type": "position_update",
-                "patient_id": str(patient_id),
-                **position_data,
-            })
-
+    # Subscribe before sending the first message, so an update published
+    # in between cannot be lost.
     async_redis = get_async_redis()
     pubsub = async_redis.pubsub()
     channel = queue_manager.channel_name(doctor_id)
     await pubsub.subscribe(channel)
 
     try:
+        if patient_id is not None:
+            first_message = initial_position_message(db, doctor_id, patient_id)
+            if first_message is not None:
+                await websocket.send_json(first_message)
+
         async for message in pubsub.listen():
-            if message["type"] == "message":
+            if message["type"] == "message" and message_visible_to(role, patient_id, message["data"]):
                 await websocket.send_text(message["data"])
     except WebSocketDisconnect:
         pass

@@ -18,7 +18,9 @@ export async function getDoctorAvailability(doctorId: string, date: string): Pro
   return response.data;
 }
 
-export async function getMyDoctorAppointments(): Promise<Appointment[]> {
-  const response = await apiClient.get<Appointment[]>("/doctors/me/appointments");
+export async function getMyDoctorAppointments(todayOnly = false): Promise<Appointment[]> {
+  const response = await apiClient.get<Appointment[]>("/doctors/me/appointments", {
+    params: todayOnly ? { today: true } : undefined,
+  });
   return response.data;
 }

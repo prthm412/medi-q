@@ -67,13 +67,21 @@ def get_my_doctor_profile(
 
 @router.get("/me/appointments", response_model=list[AppointmentRead], dependencies=[Depends(require_role(UserRole.doctor))])
 def get_my_doctor_appointments(
+    today: bool = Query(False, description="Only appointments on the clinic's current date"),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     doctor = db.query(Doctor).filter(Doctor.user_id == current_user.id).first()
     if not doctor:
         raise HTTPException(status_code=404, detail="No doctor profile for this user")
-    return db.query(Appointment).filter(Appointment.doctor_id == doctor.id).all()
+
+    query = db.query(Appointment).filter(Appointment.doctor_id == doctor.id)
+    if today:
+        clinic_today = datetime.now(CLINIC_TZ).date()
+        day_start = datetime.combine(clinic_today, time.min, tzinfo=CLINIC_TZ)
+        day_end = datetime.combine(clinic_today + timedelta(days=1), time.min, tzinfo=CLINIC_TZ)
+        query = query.filter(Appointment.scheduled_time >= day_start, Appointment.scheduled_time < day_end)
+    return query.order_by(Appointment.scheduled_time).all()
 
 @router.get("/{doctor_id}", response_model=DoctorRead)
 def get_doctor(

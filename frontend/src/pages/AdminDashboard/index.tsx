@@ -3,6 +3,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { SectionHeading } from "@/components/section-heading";
 import { AnalyticsPanel } from "./AnalyticsPanel"
 import { AuditLogPanel } from "./AuditLogPanel";
+import { DemoPanel } from "./DemoPanel";
 
 export function AdminDashboard() {
 
@@ -36,6 +37,7 @@ export function AdminDashboard() {
           </CardContent>
         </Card>
       </section>
+      <DemoPanel />
     </div>
   );
 }
