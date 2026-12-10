@@ -1,8 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { DEMO_ACCOUNTS, getDemoStatus } from "@/api/demo";
+import { DEMO_ACCOUNTS, PATIENT_CHOICES, demoEmailFor, getDemoStatus } from "@/api/demo";
 import { Button } from "@/components/ui/button";
-import type { EmbedRole } from "@/config";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { embedAccountKey, embedTokenKey, type EmbedRole } from "@/config";
+import { GuideBar, type Focus } from "./GuideBar";
+import { EventFeed } from "./EventFeed";
 
 function paneTitle(role: EmbedRole): string {
   const account = DEMO_ACCOUNTS.find((a) => a.role === role);
@@ -25,25 +28,44 @@ function EmbedFrame({ role, title }: { role: EmbedRole; title: string }) {
     />
   );
 }
-
-function Pane({ role }: { role: EmbedRole }) {
+function Pane({
+  role,
+  label,
+  frameKey = 0,
+  highlighted = false,
+}: {
+  role: EmbedRole;
+  label: ReactNode;
+  frameKey?: number;
+  highlighted?: boolean;
+}) {
   return (
-    <section className="flex h-[70vh] min-h-[26rem] flex-col border border-dotted border-rule">
-      <p className="border-b border-dotted border-rule px-3 py-1 font-label text-xs text-muted-foreground">
-        {paneTitle(role)}
-      </p>
-      <EmbedFrame role={role} title={paneTitle(role)} />
+    <section
+      className={`flex h-[28rem] flex-col border lg:h-[calc(100svh-26rem)] lg:min-h-[24rem] ${
+        highlighted ? "border-solid border-primary" : "border-dotted border-rule"
+      }`}
+    >
+      <div className="flex min-h-8 items-center gap-2 border-b border-dotted border-rule px-3 py-1 font-label text-xs text-muted-foreground">
+        {label}
+        {highlighted && <span className="ml-auto bg-primary px-2 py-0.5 text-primary-foreground">Do this here</span>}
+      </div>
+      <EmbedFrame key={frameKey} role={role} title={paneTitle(role)} />
     </section>
   );
 }
 
 export function Demo() {
-  const [enabled, setEnabled] = useState<boolean | null>(null);
+  const [status, setStatus] = useState<"loading" | "on" | "off" | "error">("loading");
   const [adminOpen, setAdminOpen] = useState(false);
   const [adminLoads, setAdminLoads] = useState(0);
+  const [patientEmail, setPatientEmail] = useState(() => demoEmailFor("patient"));
+  const [patientLoads, setPatientLoads] = useState(0);
+  const [focus, setFocus] = useState<Focus>(null);
 
   useEffect(() => {
-    getDemoStatus().then(setEnabled).catch(() => setEnabled(false));
+    getDemoStatus()
+      .then((on) => setStatus(on ? "on" : "off"))
+      .catch(() => setStatus("error"));
   }, []);
 
   useEffect(() => {
@@ -60,9 +82,30 @@ export function Demo() {
     setAdminOpen(true);
   }
 
-  if (enabled === null) return null;
+  function switchPatient(email: string) {
+    try {
+      localStorage.setItem(embedAccountKey("patient"), email);
+      localStorage.removeItem(embedTokenKey("patient"));
+    } catch {
+      // storage blocked: the pane keeps its current account
+    }
+    setPatientEmail(email);
+    setPatientLoads((n) => n + 1); // a fresh frame signs in as the chosen account
+  }
 
-  if (!enabled) {
+  if (status === "loading") {
+    return <p className="py-16 text-center text-sm text-muted-foreground">Loading the demo...</p>;
+  }
+
+  if (status === "error") {
+    return (
+      <p className="py-16 text-center text-sm text-muted-foreground">
+        Could not reach the server. Reload the page to try again.
+      </p>
+    );
+  }
+
+  if (status === "off") {
     return (
       <div className="mx-auto max-w-md space-y-3 py-16 text-center">
         <p className="text-sm text-muted-foreground">The guided demo is not enabled on this server.</p>
@@ -73,6 +116,24 @@ export function Demo() {
     );
   }
 
+  const patientLabel = (
+    <>
+      <span>Patient:</span>
+      <Select value={patientEmail} onValueChange={switchPatient}>
+        <SelectTrigger className="h-6 w-40 text-xs">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {PATIENT_CHOICES.map((choice) => (
+            <SelectItem key={choice.email} value={choice.email}>
+              {choice.name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </>
+  );
+
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -81,18 +142,29 @@ export function Demo() {
           <Link to="/login" className="font-label text-xs text-muted-foreground underline hover:text-foreground">
             open the full app
           </Link>
-          <Button size="sm" variant="outline" onClick={openAdmin}>
+          <Button size="sm" variant={focus === "admin" ? "default" : "outline"} onClick={openAdmin}>
             Admin view
           </Button>
         </div>
       </div>
 
-      <div className="grid gap-3 lg:grid-cols-2">
-        <Pane role="patient" />
-        <Pane role="doctor" />
+      <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+        <GuideBar onOpenAdmin={openAdmin} onFocusChange={setFocus} />
+        <EventFeed />
       </div>
 
-      <Button className="fixed bottom-6 right-6 z-30 h-11 px-5 text-sm" onClick={openAdmin}>
+      <div className="grid gap-3 lg:grid-cols-2">
+        <Pane role="patient" label={patientLabel} frameKey={patientLoads} highlighted={focus === "patient"} />
+        <Pane role="doctor" label={paneTitle("doctor")} highlighted={focus === "doctor"} />
+      </div>
+
+
+      <Button
+        className={`fixed bottom-6 right-6 z-30 h-11 px-5 text-sm ${
+          focus === "admin" ? "ring-2 ring-primary ring-offset-2 ring-offset-background" : ""
+        }`}
+        onClick={openAdmin}
+      >
         Open Admin view
       </Button>
 

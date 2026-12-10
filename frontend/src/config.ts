@@ -29,4 +29,14 @@ function detectEmbedRole(): EmbedRole | null {
 }
 
 export const EMBED_ROLE: EmbedRole | null = detectEmbedRole();
-export const TOKEN_KEY: string = EMBED_ROLE ? `mediqueue_token_${EMBED_ROLE}` : "mediqueue_token";
+
+export function embedTokenKey(role: EmbedRole): string {
+  return `mediqueue_token_${role}`;
+}
+
+// Which demo account an embedded pane signs in as (only the patient pane can be switched).
+export function embedAccountKey(role: EmbedRole): string {
+  return `mediq_embed_account_${role}`;
+}
+
+export const TOKEN_KEY: string = EMBED_ROLE ? embedTokenKey(EMBED_ROLE) : "mediqueue_token";

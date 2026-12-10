@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { login as apiLogin, signup as apiSignup } from "@/api/auth";
 import type { UserRole } from "@/types";
-import { DEMO_ACCOUNTS, DEMO_PASSWORD, getDemoStatus } from "@/api/demo";
+import { DEMO_PASSWORD, demoEmailFor, getDemoStatus } from "@/api/demo";
 import { EMBED_ROLE, TOKEN_KEY } from "@/config";
 
 interface DecodedToken {
@@ -46,8 +46,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } else if (EMBED_ROLE) {
         // An embedded copy signs in as its demo account, but only while the server is in demo mode.
         try {
-          const account = DEMO_ACCOUNTS.find((a) => a.role === EMBED_ROLE);
-          if (account && (await getDemoStatus())) await login(account.email, DEMO_PASSWORD);
+          if (await getDemoStatus()) await login(demoEmailFor(EMBED_ROLE), DEMO_PASSWORD);
         } catch {
           // Stay signed out; the login page shows inside the pane.
         }

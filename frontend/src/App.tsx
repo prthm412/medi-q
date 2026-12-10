@@ -23,7 +23,7 @@ function App() {
     <BrowserRouter>
       <AuthProvider>
         {!EMBED_ROLE && <Navbar />}
-        <main className="px-4 pb-6 md:px-6">
+        <main className={EMBED_ROLE ? "px-2 pb-3" : "px-4 pb-6 md:px-6"}>
         <Routes>
           <Route path="/login" element={<Login />} />
           <Route path="/signup" element={<Signup />} />
