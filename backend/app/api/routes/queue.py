@@ -215,10 +215,17 @@ async def queue_websocket(
     await pubsub.subscribe(channel)
 
     try:
+        first_message = None
         if patient_id is not None:
             first_message = initial_position_message(db, doctor_id, patient_id)
-            if first_message is not None:
-                await websocket.send_json(first_message)
+
+        # The database is not needed again, and this socket may stay open for a long time.
+        # Ending the transaction hands the connection back to the pool. Otherwise every
+        # open socket would hold one.
+        db.commit()
+
+        if first_message is not None:
+            await websocket.send_json(first_message)
 
         async for message in pubsub.listen():
             if message["type"] == "message" and message_visible_to(role, patient_id, message["data"]):
