@@ -1,6 +1,8 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { login as apiLogin, signup as apiSignup } from "@/api/auth";
 import type { UserRole } from "@/types";
+import { DEMO_PASSWORD, demoEmailFor, getDemoStatus } from "@/api/demo";
+import { EMBED_ROLE, TOKEN_KEY } from "@/config";
 
 interface DecodedToken {
   sub: string;
@@ -33,20 +35,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const token = localStorage.getItem("mediqueue_token");
-    if (token) {
-      try {
-        setUser(decodeToken(token));
-      } catch {
-        localStorage.removeItem("mediqueue_token");
+    async function restore() {
+      const token = localStorage.getItem(TOKEN_KEY);
+      if (token) {
+        try {
+          setUser(decodeToken(token));
+        } catch {
+          localStorage.removeItem(TOKEN_KEY);
+        }
+      } else if (EMBED_ROLE) {
+        // An embedded copy signs in as its demo account, but only while the server is in demo mode.
+        try {
+          if (await getDemoStatus()) await login(demoEmailFor(EMBED_ROLE), DEMO_PASSWORD);
+        } catch {
+          // Stay signed out; the login page shows inside the pane.
+        }
       }
+      setLoading(false);
     }
-    setLoading(false);
+    void restore();
   }, []);
 
   async function login(email: string, password: string) {
     const token = await apiLogin(email, password);
-    localStorage.setItem("mediqueue_token", token);
+    localStorage.setItem(TOKEN_KEY, token);
     setUser(decodeToken(token));
   }
 
@@ -56,7 +68,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   function logout() {
-    localStorage.removeItem("mediqueue_token");
+    localStorage.removeItem(TOKEN_KEY);
     setUser(null);
   }
 

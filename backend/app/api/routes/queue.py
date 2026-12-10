@@ -1,6 +1,7 @@
 import uuid
 from datetime import datetime, timezone, timedelta, time
 import json
+import asyncio
 
 from fastapi import APIRouter, Depends, HTTPException, Query, WebSocket, WebSocketDisconnect
 from sqlalchemy.orm import Session
@@ -215,14 +216,43 @@ async def queue_websocket(
     await pubsub.subscribe(channel)
 
     try:
+        first_message = None
         if patient_id is not None:
             first_message = initial_position_message(db, doctor_id, patient_id)
-            if first_message is not None:
-                await websocket.send_json(first_message)
 
-        async for message in pubsub.listen():
-            if message["type"] == "message" and message_visible_to(role, patient_id, message["data"]):
-                await websocket.send_text(message["data"])
+        # The database is not needed again, and this socket may stay open for a long time.
+        # Ending the transaction hands the connection back to the pool. Otherwise every
+        # open socket would hold one.
+        db.commit()
+
+        if first_message is not None:
+            await websocket.send_json(first_message)
+
+        async def forward_messages() -> None:
+            async for message in pubsub.listen():
+                if message["type"] == "message" and message_visible_to(role, patient_id, message["data"]):
+                    await websocket.send_text(message["data"])
+
+        async def wait_for_disconnect() -> None:
+            # Nothing the client sends is used. Reading is how a closed tab is noticed.
+            # Without it the socket stays open until the next send to it fails.
+            while True:
+                incoming = await websocket.receive()
+                if incoming["type"] == "websocket.disconnect":
+                    return
+
+        forwarder = asyncio.create_task(forward_messages())
+        watcher = asyncio.create_task(wait_for_disconnect())
+        try:
+            await asyncio.wait({forwarder, watcher}, return_when=asyncio.FIRST_COMPLETED)
+        finally:
+            forwarder.cancel()
+            watcher.cancel()
+            results = await asyncio.gather(forwarder, watcher, return_exceptions=True)
+
+        for result in results:
+            if isinstance(result, Exception) and not isinstance(result, WebSocketDisconnect):
+                raise result
     except WebSocketDisconnect:
         pass
     finally:

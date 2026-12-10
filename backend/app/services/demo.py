@@ -3,6 +3,7 @@ import uuid
 from datetime import datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -35,6 +36,8 @@ NOTES = [
     "Cough for five days. Chest clear. Short course of cough syrup prescribed.",
     "Annual health review completed. No concerns. Next review in twelve months.",
 ]
+# Arbitrary number that names the "refresh the demo" lock in Postgres.
+DEMO_REFRESH_LOCK = 7_341_902
 
 
 def _create_today_appointments(db: Session) -> None:
@@ -134,3 +137,38 @@ def reset_demo_data(db: Session) -> None:
     _create_history(db)
     db.commit()
     _clear_queue_keys()
+
+
+def _clinic_today_bounds() -> tuple[datetime, datetime]:
+    today = datetime.now(CLINIC_TZ).date()
+    start = datetime.combine(today, time.min, tzinfo=CLINIC_TZ)
+    end = datetime.combine(today + timedelta(days=1), time.min, tzinfo=CLINIC_TZ)
+    return start.astimezone(timezone.utc), end.astimezone(timezone.utc)
+
+
+def _demo_doctor_has_visits_today(db: Session) -> bool:
+    start, end = _clinic_today_bounds()
+    found = (
+        db.query(Appointment.id)
+        .join(Doctor, Appointment.doctor_id == Doctor.id)
+        .join(User, Doctor.user_id == User.id)
+        .filter(
+            User.email == DEMO_DOCTOR_EMAIL,
+            Appointment.scheduled_time >= start,
+            Appointment.scheduled_time < end,
+        )
+        .first()
+    )
+    return found is not None
+
+
+def ensure_demo_fresh(db: Session) -> bool:
+    """Reset the demo only if the demo doctor has no visits today. Returns whether it reset."""
+    # The lock covers the check and the reset together. A second caller waits here, then sees
+    # the fresh data and does nothing. The commit below (or inside the reset) releases the lock.
+    db.execute(text("select pg_advisory_xact_lock(:key)"), {"key": DEMO_REFRESH_LOCK})
+    if _demo_doctor_has_visits_today(db):
+        db.commit()
+        return False
+    reset_demo_data(db)
+    return True

@@ -7,6 +7,8 @@ import { PatientPortal } from "./pages/PatientPortal";
 import { DoctorPortal } from "@/pages/DoctorPortal";
 import { AdminDashboard } from "@/pages/AdminDashboard";
 import { Navbar } from "@/components/navbar";
+import { EMBED_ROLE } from "./config";
+import { Demo } from "@/pages/Demo";
 
 function RoleRedirect() {
   const { user } = useAuth();
@@ -20,11 +22,12 @@ function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
-        <Navbar />
-        <main className="px-4 pb-6 md:px-6">
+        {!EMBED_ROLE && <Navbar />}
+        <main className={EMBED_ROLE ? "px-2 pb-3" : "px-4 pb-6 md:px-6"}>
         <Routes>
           <Route path="/login" element={<Login />} />
           <Route path="/signup" element={<Signup />} />
+          <Route path="/demo" element={<Demo />} />
           <Route
             path="/"
             element={

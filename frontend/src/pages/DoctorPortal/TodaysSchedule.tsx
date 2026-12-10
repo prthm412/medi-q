@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { MedicalRecordsPanel } from "./MedicalRecordsPanel";
 import type { Appointment, Patient, AppointmentStatus } from "@/types";
 import { downloadPrescription } from "@/api/documents";
-import { buildWsUrl } from "@/config";
+import { buildWsUrl, TOKEN_KEY } from "@/config";
 
 const statusVariant: Record<string, "default" | "secondary" | "destructive" | "outline"> = {
   scheduled: "default",
@@ -81,7 +81,7 @@ export function TodaysSchedule() {
       try {
         const doctor = await getMyDoctorProfile();
         if (stopped) return;
-        const token = localStorage.getItem("mediqueue_token");
+        const token = localStorage.getItem(TOKEN_KEY);
         socket = new WebSocket(buildWsUrl(`/ws/queue/${doctor.id}`, { token: token ?? "" }));
         socket.onopen = () => void load();
         socket.onmessage = () => void load();
