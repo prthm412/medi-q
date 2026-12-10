@@ -73,6 +73,8 @@ export function QueueWidget() {
     return <p className="text-sm text-muted-foreground">{error || "No appointment scheduled for today."}</p>;
   }
 
+  const scheduledAt = new Date(visit.scheduled_time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
   let body: ReactNode;
   if (visit.status === "in_progress") {
     body = <p className="font-label text-lg text-primary">Your visit has started</p>;
@@ -94,6 +96,7 @@ export function QueueWidget() {
   return (
     <Card>
       <CardContent className="space-y-2">
+        <p className="text-sm text-muted-foreground">Visit today at {scheduledAt}</p>
         {body}
         {error && <p className="text-sm text-destructive">{error}</p>}
       </CardContent>
