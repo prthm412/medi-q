@@ -4,7 +4,7 @@ import { checkIn, getTodayVisit } from "@/api/queue";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import type { QueueMessage, TodayVisit } from "@/types";
-import { buildWsUrl } from "@/config";
+import { buildWsUrl, TOKEN_KEY } from "@/config";
 
 export function QueueWidget() {
   const [patientId, setPatientId] = useState("");
@@ -38,7 +38,7 @@ export function QueueWidget() {
 
   useEffect(() => {
     if (!patientId || !doctorId || !live) return;
-    const token = localStorage.getItem("mediqueue_token");
+    const token = localStorage.getItem(TOKEN_KEY);
     const ws = new WebSocket(buildWsUrl(`/ws/queue/${doctorId}`, { token: token ?? "" }));
     ws.onmessage = (event) => {
       const data: QueueMessage = JSON.parse(event.data);
