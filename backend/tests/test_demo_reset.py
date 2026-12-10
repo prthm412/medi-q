@@ -132,3 +132,39 @@ def test_every_completed_demo_visit_has_a_record_for_its_prescription(client, db
     completed = db_session.query(Appointment).filter(Appointment.status == AppointmentStatus.completed).count()
     assert completed > 0
     assert db_session.query(MedicalRecord).count() == completed
+
+
+def test_ensure_fresh_does_nothing_when_today_already_has_visits(client, db_session, seeded, demo_mode):
+    assert client.post("/demo/reset", headers=_admin(db_session)).status_code == 200
+
+    patient = _headers(db_session, "patient2@mediq.dev", UserRole.patient)
+    visit = client.get("/queue/today", headers=patient).json()
+    checkin = client.post("/queue/checkin", json={"appointment_id": visit["appointment_id"]}, headers=patient)
+    assert checkin.status_code == 201
+
+    response = client.post("/demo/ensure-fresh")
+
+    assert response.status_code == 200
+    assert response.json() == {"reset": False}
+    assert client.get("/queue/today", headers=patient).json()["checked_in"] is True
+
+
+def test_ensure_fresh_resets_when_today_has_no_visits(client, db_session, seeded, demo_mode):
+    assert client.post("/demo/reset", headers=_admin(db_session)).status_code == 200
+    # The morning after: the history is still there, but today's visits are gone.
+    db_session.query(Appointment).filter(
+        Appointment.status == AppointmentStatus.scheduled
+    ).delete(synchronize_session=False)
+    db_session.flush()
+
+    response = client.post("/demo/ensure-fresh")
+
+    assert response.status_code == 200
+    assert response.json() == {"reset": True}
+    scheduled = db_session.query(Appointment).filter(Appointment.status == AppointmentStatus.scheduled).all()
+    assert len(scheduled) == 3
+
+
+def test_ensure_fresh_does_not_exist_when_demo_mode_is_off(client, monkeypatch):
+    monkeypatch.setattr(settings, "DEMO_MODE", False)
+    assert client.post("/demo/ensure-fresh").status_code == 404
