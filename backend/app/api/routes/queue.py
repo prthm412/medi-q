@@ -189,22 +189,26 @@ async def queue_websocket(
         await websocket.close(code=1008)
         return
 
+    # Decide who is connecting using database calls only, with no await in between, and hand
+    # the connection back before the first await. A connection held across an await can
+    # block the event loop while it waits for a free one, and the handlers that hold the
+    # connections need that same loop to continue, so every socket stalls.
     user = db.query(User).filter(User.id == uuid.UUID(payload["sub"])).first()
-    if not user:
-        await websocket.close(code=1008)
-        return
-
     role = UserRole(payload["role"])
     patient_id: uuid.UUID | None = None
+    allowed = user is not None
 
-    if role == UserRole.doctor:
+    if allowed and role == UserRole.doctor:
         doctor = db.query(Doctor).filter(Doctor.user_id == user.id).first()
-        if not doctor or doctor.id != doctor_id:
-            await websocket.close(code=1008)
-            return
-    elif role == UserRole.patient:
+        allowed = doctor is not None and doctor.id == doctor_id
+    elif allowed and role == UserRole.patient:
         patient = db.query(Patient).filter(Patient.user_id == user.id).first()
         patient_id = patient.id if patient else None
+    db.commit()
+
+    if not allowed:
+        await websocket.close(code=1008)
+        return
 
     await websocket.accept()
 
