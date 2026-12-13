@@ -45,6 +45,8 @@ The [guided demo](https://mediq.prathmeshmathur.com/demo) shows the patient and 
 
 ### Live queue
 
+<p align="center"><img src="docs/media/queue-architecture.gif" alt="Animation of a check-in travelling from the patient through FastAPI, PostgreSQL, Redis and WebSockets to the doctor screen" width="760"></p>
+
 - Check-in writes to PostgreSQL, ranks the patient in a Redis sorted set per doctor and publishes the change on Redis Pub/Sub.
 - Every connected WebSocket receives the update. Doctors see the whole queue, and a patient receives only messages about their own visit.
 - A patient who leaves the queue gets a final status message ("visit started", "visit completed"), so a screen never shows a stale position.
